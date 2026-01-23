@@ -429,18 +429,23 @@ export default function CreateReviewScreen() {
               </ThemedText>
               <Feather name="chevron-down" size={16} color={selectedYear ? Colors.dark.text : Colors.dark.textSecondary} />
             </Pressable>
-            {selectedYear ? (
+            {selectedYear !== null ? (
               <Pressable
                 style={styles.clearYearButton}
                 onPress={() => {
+                  Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
                   setSelectedYear(null);
+                  setShowYearPicker(false);
                   if (searchQuery.trim()) {
                     searchConcerts(searchQuery, null);
                   }
                 }}
+                hitSlop={{ top: 12, bottom: 12, left: 12, right: 12 }}
                 testID="button-clear-year"
+                accessibilityRole="button"
+                accessibilityLabel="Clear year filter"
               >
-                <Feather name="x" size={16} color={Colors.dark.textSecondary} />
+                <Feather name="x" size={18} color={Colors.dark.text} />
               </Pressable>
             ) : null}
           </View>
@@ -866,7 +871,10 @@ const styles = StyleSheet.create({
     color: Colors.dark.text,
   },
   clearYearButton: {
-    padding: Spacing.xs,
+    padding: Spacing.sm,
+    backgroundColor: Colors.dark.backgroundSecondary,
+    borderRadius: BorderRadius.sm,
+    zIndex: 10,
   },
   yearPicker: {
     marginTop: Spacing.sm,
