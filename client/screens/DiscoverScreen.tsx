@@ -20,6 +20,7 @@ import { ConcertEventCard } from "@/components/ConcertEventCard";
 import { SegmentedControl } from "@/components/SegmentedControl";
 import { EmptyState } from "@/components/EmptyState";
 import { SkeletonLoader } from "@/components/SkeletonLoader";
+import { FilterModal, type FilterValues } from "@/components/FilterModal";
 import { getApiUrl } from "@/lib/query-client";
 import { Colors, Spacing, BorderRadius } from "@/constants/theme";
 import type { ConcertEvent } from "@/types";
@@ -52,13 +53,26 @@ export default function DiscoverScreen() {
   const [isLoading, setIsLoading] = useState(false);
   const [isRefreshing, setIsRefreshing] = useState(false);
   const [hasSearched, setHasSearched] = useState(false);
+  const [showFilterModal, setShowFilterModal] = useState(false);
+  const [filters, setFilters] = useState<FilterValues>({});
 
-  const fetchUpcomingEvents = useCallback(async (keyword?: string) => {
+  const activeFilterCount = Object.values(filters).filter(Boolean).length;
+
+  const fetchUpcomingEvents = useCallback(async (keyword?: string, filterValues?: FilterValues) => {
     setIsLoading(true);
     try {
       const url = new URL("/api/ticketmaster/events", getApiUrl());
       if (keyword?.trim()) {
         url.searchParams.set("keyword", keyword);
+      }
+      if (filterValues?.city) {
+        url.searchParams.set("city", filterValues.city);
+      }
+      if (filterValues?.startDate) {
+        url.searchParams.set("startDate", filterValues.startDate);
+      }
+      if (filterValues?.endDate) {
+        url.searchParams.set("endDate", filterValues.endDate);
       }
       
       const response = await fetch(url.toString());
@@ -111,14 +125,14 @@ export default function DiscoverScreen() {
 
   useEffect(() => {
     if (searchType === 0) {
-      fetchUpcomingEvents();
+      fetchUpcomingEvents(undefined, filters);
     }
-  }, [searchType]);
+  }, [searchType, filters]);
 
   const handleSearch = () => {
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
     if (searchType === 0) {
-      fetchUpcomingEvents(searchQuery);
+      fetchUpcomingEvents(searchQuery, filters);
     } else {
       searchPastConcerts(searchQuery);
     }
@@ -127,7 +141,7 @@ export default function DiscoverScreen() {
   const handleRefresh = () => {
     setIsRefreshing(true);
     if (searchType === 0) {
-      fetchUpcomingEvents(searchQuery);
+      fetchUpcomingEvents(searchQuery, filters);
     } else {
       searchPastConcerts(searchQuery);
     }
@@ -138,9 +152,16 @@ export default function DiscoverScreen() {
     setSearchQuery("");
     setHasSearched(false);
     if (index === 0) {
-      fetchUpcomingEvents();
+      fetchUpcomingEvents(undefined, filters);
     } else {
       setPastConcerts([]);
+    }
+  };
+
+  const handleApplyFilters = (newFilters: FilterValues) => {
+    setFilters(newFilters);
+    if (searchType === 0) {
+      fetchUpcomingEvents(searchQuery, newFilters);
     }
   };
 
@@ -254,25 +275,44 @@ export default function DiscoverScreen() {
           selectedIndex={searchType}
           onChange={handleSegmentChange}
         />
-        <View style={styles.searchBar}>
-          <Feather
-            name="search"
-            size={20}
-            color={Colors.dark.textSecondary}
-            style={styles.searchIcon}
-          />
-          <TextInput
-            style={styles.searchInput}
-            placeholder={searchType === 0 ? "Search upcoming events..." : "Search by artist name..."}
-            placeholderTextColor={Colors.dark.textSecondary}
-            value={searchQuery}
-            onChangeText={setSearchQuery}
-            onSubmitEditing={handleSearch}
-            returnKeyType="search"
-            autoCapitalize="none"
-            autoCorrect={false}
-            testID="input-discover-search"
-          />
+        <View style={styles.searchRow}>
+          <View style={styles.searchBar}>
+            <Feather
+              name="search"
+              size={20}
+              color={Colors.dark.textSecondary}
+              style={styles.searchIcon}
+            />
+            <TextInput
+              style={styles.searchInput}
+              placeholder={searchType === 0 ? "Search upcoming events..." : "Search by artist name..."}
+              placeholderTextColor={Colors.dark.textSecondary}
+              value={searchQuery}
+              onChangeText={setSearchQuery}
+              onSubmitEditing={handleSearch}
+              returnKeyType="search"
+              autoCapitalize="none"
+              autoCorrect={false}
+              testID="input-discover-search"
+            />
+          </View>
+          {searchType === 0 ? (
+            <Pressable
+              style={[styles.filterButton, activeFilterCount > 0 && styles.filterButtonActive]}
+              onPress={() => {
+                Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+                setShowFilterModal(true);
+              }}
+              testID="button-filter"
+            >
+              <Feather name="sliders" size={20} color={activeFilterCount > 0 ? Colors.dark.backgroundRoot : Colors.dark.text} />
+              {activeFilterCount > 0 ? (
+                <View style={styles.filterBadge}>
+                  <Text style={styles.filterBadgeText}>{activeFilterCount}</Text>
+                </View>
+              ) : null}
+            </Pressable>
+          ) : null}
         </View>
       </View>
 
@@ -337,6 +377,16 @@ export default function DiscoverScreen() {
           testID="discover-past-list"
         />
       )}
+
+      <FilterModal
+        visible={showFilterModal}
+        onClose={() => setShowFilterModal(false)}
+        onApply={handleApplyFilters}
+        initialValues={filters}
+        showDateFilters={true}
+        showVenueFilter={false}
+        title="Filter Events"
+      />
     </View>
   );
 }
@@ -353,6 +403,7 @@ const styles = StyleSheet.create({
     gap: Spacing.sm,
   },
   searchBar: {
+    flex: 1,
     flexDirection: "row",
     alignItems: "center",
     backgroundColor: Colors.dark.backgroundSecondary,
@@ -422,5 +473,40 @@ const styles = StyleSheet.create({
   },
   chevronContainer: {
     paddingRight: Spacing.md,
+  },
+  searchRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: Spacing.sm,
+  },
+  filterButton: {
+    width: Spacing.inputHeight,
+    height: Spacing.inputHeight,
+    backgroundColor: Colors.dark.backgroundSecondary,
+    borderRadius: BorderRadius.sm,
+    borderWidth: 1,
+    borderColor: Colors.dark.border,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  filterButtonActive: {
+    backgroundColor: Colors.dark.primary,
+    borderColor: Colors.dark.primary,
+  },
+  filterBadge: {
+    position: "absolute",
+    top: -4,
+    right: -4,
+    backgroundColor: "#E84855",
+    borderRadius: 10,
+    width: 18,
+    height: 18,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  filterBadgeText: {
+    fontSize: 11,
+    fontWeight: "700",
+    color: Colors.dark.text,
   },
 });

@@ -7,6 +7,7 @@ import CreateReviewScreen from "@/screens/CreateReviewScreen";
 import EditProfileScreen from "@/screens/EditProfileScreen";
 import UserProfileScreen from "@/screens/UserProfileScreen";
 import ReviewDetailScreen from "@/screens/ReviewDetailScreen";
+import VenueDetailScreen from "@/screens/VenueDetailScreen";
 import { useAuth } from "@/context/AuthContext";
 import { useScreenOptions } from "@/hooks/useScreenOptions";
 import { Colors } from "@/constants/theme";
@@ -19,6 +20,7 @@ export type RootStackParamList = {
   EditProfile: undefined;
   UserProfile: { user: User };
   ReviewDetail: { review: Review };
+  VenueDetail: { venueId: string; venueName: string };
 };
 
 const Stack = createNativeStackNavigator<RootStackParamList>();
@@ -78,6 +80,13 @@ export default function RootStackNavigator() {
             component={ReviewDetailScreen}
             options={{
               headerTitle: "Review",
+            }}
+          />
+          <Stack.Screen
+            name="VenueDetail"
+            component={VenueDetailScreen}
+            options={{
+              headerTitle: "Venue",
             }}
           />
         </>
