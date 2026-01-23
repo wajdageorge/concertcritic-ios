@@ -1,0 +1,103 @@
+import React, { createContext, useContext, useState, useEffect, ReactNode } from "react";
+import { storage } from "@/lib/storage";
+import type { User } from "@/types";
+
+interface AuthContextType {
+  user: User | null;
+  isAuthenticated: boolean;
+  isLoading: boolean;
+  signIn: (email: string, password: string) => Promise<void>;
+  signUp: (email: string, password: string, username: string) => Promise<void>;
+  signOut: () => Promise<void>;
+  updateUser: (updates: Partial<User>) => Promise<void>;
+}
+
+const AuthContext = createContext<AuthContextType | undefined>(undefined);
+
+export function AuthProvider({ children }: { children: ReactNode }) {
+  const [user, setUser] = useState<User | null>(null);
+  const [isLoading, setIsLoading] = useState(true);
+
+  useEffect(() => {
+    loadUser();
+  }, []);
+
+  const loadUser = async () => {
+    try {
+      const isAuth = await storage.isAuthenticated();
+      if (isAuth) {
+        const savedUser = await storage.getUser();
+        setUser(savedUser);
+      }
+    } catch (error) {
+      console.error("Failed to load user:", error);
+    } finally {
+      setIsLoading(false);
+    }
+  };
+
+  const signIn = async (email: string, _password: string) => {
+    const newUser: User = {
+      id: Date.now().toString(),
+      username: email.split("@")[0],
+      displayName: email.split("@")[0],
+      bio: "",
+      location: "",
+      createdAt: new Date().toISOString(),
+    };
+    await storage.setUser(newUser);
+    await storage.setAuthenticated(true);
+    setUser(newUser);
+  };
+
+  const signUp = async (_email: string, _password: string, username: string) => {
+    const newUser: User = {
+      id: Date.now().toString(),
+      username: username.toLowerCase().replace(/\s+/g, ""),
+      displayName: username,
+      bio: "",
+      location: "",
+      createdAt: new Date().toISOString(),
+    };
+    await storage.setUser(newUser);
+    await storage.setAuthenticated(true);
+    setUser(newUser);
+  };
+
+  const signOut = async () => {
+    await storage.clearUser();
+    setUser(null);
+  };
+
+  const updateUser = async (updates: Partial<User>) => {
+    if (user) {
+      const updatedUser = { ...user, ...updates };
+      await storage.setUser(updatedUser);
+      setUser(updatedUser);
+    }
+  };
+
+  return (
+    <AuthContext.Provider
+      value={{
+        user,
+        isAuthenticated: !!user,
+        isLoading,
+        signIn,
+        signUp,
+        signOut,
+        updateUser,
+      }}
+    >
+      {children}
+    </AuthContext.Provider>
+  );
+}
+
+export function useAuth() {
+  const context = useContext(AuthContext);
+  if (context === undefined) {
+    throw new Error("useAuth must be used within an AuthProvider");
+  }
+  return context;
+}
