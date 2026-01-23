@@ -21,7 +21,7 @@ import { SegmentedControl } from "@/components/SegmentedControl";
 import { EmptyState } from "@/components/EmptyState";
 import { SkeletonLoader } from "@/components/SkeletonLoader";
 import { getApiUrl } from "@/lib/query-client";
-import { Colors, Spacing, BorderRadius, Typography } from "@/constants/theme";
+import { Colors, Spacing, BorderRadius } from "@/constants/theme";
 import type { ConcertEvent } from "@/types";
 import type { NativeStackNavigationProp } from "@react-navigation/native-stack";
 import type { RootStackParamList } from "@/navigation/RootStackNavigator";
@@ -250,9 +250,9 @@ export default function DiscoverScreen() {
     <View style={[styles.container, { backgroundColor: Colors.dark.backgroundRoot }]}>
       <View style={[styles.controlsContainer, { top: headerHeight + Spacing.sm }]}>
         <SegmentedControl
-          values={["Upcoming", "Past"]}
+          segments={["Upcoming", "Past"]}
           selectedIndex={searchType}
-          onValueChange={handleSegmentChange}
+          onChange={handleSegmentChange}
         />
         <View style={styles.searchBar}>
           <Feather
@@ -398,25 +398,25 @@ const styles = StyleSheet.create({
     gap: 2,
   },
   artistName: {
-    fontSize: Typography.sizes.lg,
-    fontWeight: Typography.weights.semibold,
+    fontSize: 17,
+    fontWeight: "600" as const,
     color: Colors.dark.text,
   },
   eventDate: {
-    fontSize: Typography.sizes.sm,
+    fontSize: 14,
     color: Colors.dark.primary,
-    fontWeight: Typography.weights.medium,
+    fontWeight: "500" as const,
   },
   venueName: {
-    fontSize: Typography.sizes.sm,
+    fontSize: 14,
     color: Colors.dark.textSecondary,
   },
   cityName: {
-    fontSize: Typography.sizes.xs,
-    color: Colors.dark.textTertiary,
+    fontSize: 12,
+    color: Colors.dark.textSecondary,
   },
   priceRange: {
-    fontSize: Typography.sizes.sm,
+    fontSize: 14,
     color: Colors.dark.textSecondary,
     marginTop: Spacing.xs,
   },
