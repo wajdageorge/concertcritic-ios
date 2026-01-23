@@ -8,7 +8,6 @@ import Animated, {
   withSpring,
 } from "react-native-reanimated";
 import { ThemedText } from "@/components/ThemedText";
-import { Avatar } from "@/components/Avatar";
 import { RatingStars } from "@/components/RatingStars";
 import { Colors, Spacing, BorderRadius } from "@/constants/theme";
 import type { Review } from "@/types";
@@ -91,7 +90,7 @@ export function ReviewCard({
       <View style={styles.header}>
         <Pressable onPress={onUserPress} style={styles.userInfo}>
           <View style={styles.avatar}>
-            <Avatar uri={review.user?.avatarUrl} size={40} iconSize={20} />
+            <Feather name="user" size={20} color={Colors.dark.textSecondary} />
           </View>
           <View style={styles.userDetails}>
             <ThemedText style={styles.displayName}>

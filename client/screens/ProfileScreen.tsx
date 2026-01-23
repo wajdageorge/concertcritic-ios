@@ -7,7 +7,6 @@ import {
   Alert,
   Platform,
   RefreshControl,
-  Image,
 } from "react-native";
 import { useNavigation } from "@react-navigation/native";
 import { useHeaderHeight } from "@react-navigation/elements";
@@ -17,7 +16,6 @@ import { Feather } from "@expo/vector-icons";
 import * as Haptics from "expo-haptics";
 import Animated, { FadeInDown } from "react-native-reanimated";
 import { ReviewCard } from "@/components/ReviewCard";
-import { Avatar } from "@/components/Avatar";
 import { EmptyState } from "@/components/EmptyState";
 import { SkeletonLoader } from "@/components/SkeletonLoader";
 import { ThemedText } from "@/components/ThemedText";
@@ -233,10 +231,11 @@ export default function ProfileScreen() {
   };
 
   const renderHeader = () => {
-    console.log("ProfileScreen user:", user?.username, "avatarUrl:", user?.avatarUrl);
     return (
     <View style={styles.profileHeader}>
-      <Avatar uri={user?.avatarUrl} size={100} iconSize={48} />
+      <View style={styles.avatarPlaceholder}>
+          <Feather name="user" size={48} color={Colors.dark.textSecondary} />
+        </View>
 
       <ThemedText style={styles.displayName}>
         {user?.displayName || "Anonymous"}
