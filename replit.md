@@ -225,6 +225,17 @@ shared/
   - Updated Discover screen with Upcoming/Past tabs
   - Real event data with images and pricing
 
+- January 2026: Media Attachments
+  - Profile photo upload with camera and gallery picker
+  - Photo/video attachments for reviews (up to 5 per review)
+  - File upload endpoints using multer for handling media
+  - Media stored in uploads/ directory and served as static files
+
+- January 2026: Review Improvements
+  - Only past concerts can be reviewed (upcoming concerts link to tickets)
+  - Setlist.fm integration for searching past concerts
+  - Enhanced venue city filter functionality
+
 ## User Preferences
 
 - Dark mode only (strict)
