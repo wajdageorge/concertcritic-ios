@@ -1,14 +1,19 @@
 import React from "react";
+import { View, ActivityIndicator, StyleSheet } from "react-native";
 import { createNativeStackNavigator } from "@react-navigation/native-stack";
 import MainTabNavigator from "@/navigation/MainTabNavigator";
+import LoginScreen from "@/screens/LoginScreen";
 import CreateReviewScreen from "@/screens/CreateReviewScreen";
 import EditProfileScreen from "@/screens/EditProfileScreen";
 import UserProfileScreen from "@/screens/UserProfileScreen";
 import ReviewDetailScreen from "@/screens/ReviewDetailScreen";
+import { useAuth } from "@/context/AuthContext";
 import { useScreenOptions } from "@/hooks/useScreenOptions";
+import { Colors } from "@/constants/theme";
 import type { ConcertEvent, User, Review } from "@/types";
 
 export type RootStackParamList = {
+  Login: undefined;
   MainTabs: undefined;
   CreateReview: { concert?: ConcertEvent } | undefined;
   EditProfile: undefined;
@@ -20,44 +25,72 @@ const Stack = createNativeStackNavigator<RootStackParamList>();
 
 export default function RootStackNavigator() {
   const screenOptions = useScreenOptions();
+  const { isAuthenticated, isLoading } = useAuth();
+
+  if (isLoading) {
+    return (
+      <View style={styles.loading}>
+        <ActivityIndicator size="large" color={Colors.dark.primary} />
+      </View>
+    );
+  }
 
   return (
     <Stack.Navigator screenOptions={screenOptions}>
-      <Stack.Screen
-        name="MainTabs"
-        component={MainTabNavigator}
-        options={{ headerShown: false }}
-      />
-      <Stack.Screen
-        name="CreateReview"
-        component={CreateReviewScreen}
-        options={{
-          presentation: "modal",
-          headerTitle: "Log a Concert",
-        }}
-      />
-      <Stack.Screen
-        name="EditProfile"
-        component={EditProfileScreen}
-        options={{
-          presentation: "modal",
-          headerTitle: "Edit Profile",
-        }}
-      />
-      <Stack.Screen
-        name="UserProfile"
-        component={UserProfileScreen}
-        options={{
-          headerTitle: "Profile",
-        }}
-      />
-      <Stack.Screen
-        name="ReviewDetail"
-        component={ReviewDetailScreen}
-        options={{
-          headerTitle: "Review",
-        }}
-      />
+      {!isAuthenticated ? (
+        <Stack.Screen
+          name="Login"
+          component={LoginScreen}
+          options={{ headerShown: false }}
+        />
+      ) : (
+        <>
+          <Stack.Screen
+            name="MainTabs"
+            component={MainTabNavigator}
+            options={{ headerShown: false }}
+          />
+          <Stack.Screen
+            name="CreateReview"
+            component={CreateReviewScreen}
+            options={{
+              presentation: "modal",
+              headerTitle: "Log a Concert",
+            }}
+          />
+          <Stack.Screen
+            name="EditProfile"
+            component={EditProfileScreen}
+            options={{
+              presentation: "modal",
+              headerTitle: "Edit Profile",
+            }}
+          />
+          <Stack.Screen
+            name="UserProfile"
+            component={UserProfileScreen}
+            options={{
+              headerTitle: "Profile",
+            }}
+          />
+          <Stack.Screen
+            name="ReviewDetail"
+            component={ReviewDetailScreen}
+            options={{
+              headerTitle: "Review",
+            }}
+          />
+        </>
+      )}
     </Stack.Navigator>
   );
 }
+
+const styles = StyleSheet.create({
+  loading: {
+    flex: 1,
+    justifyContent: "center",
+    alignItems: "center",
+    backgroundColor: Colors.dark.backgroundRoot,
+  },
+});

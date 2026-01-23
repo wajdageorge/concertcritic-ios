@@ -16,6 +16,7 @@ interface ButtonProps {
   style?: StyleProp<ViewStyle>;
   disabled?: boolean;
   variant?: "primary" | "secondary" | "outline";
+  testID?: string;
 }
 
 const springConfig: WithSpringConfig = {
@@ -34,6 +35,7 @@ export function Button({
   style,
   disabled = false,
   variant = "primary",
+  testID,
 }: ButtonProps) {
   const scale = useSharedValue(1);
 
@@ -70,6 +72,7 @@ export function Button({
       onPressIn={handlePressIn}
       onPressOut={handlePressOut}
       disabled={disabled}
+      testID={testID}
       style={[
         styles.button,
         {
@@ -82,12 +85,16 @@ export function Button({
         animatedStyle,
       ]}
     >
-      <ThemedText
-        type="body"
-        style={[styles.buttonText, { color: getTextColor() }]}
-      >
-        {children}
-      </ThemedText>
+      {typeof children === "string" ? (
+        <ThemedText
+          type="body"
+          style={[styles.buttonText, { color: getTextColor() }]}
+        >
+          {children}
+        </ThemedText>
+      ) : (
+        children
+      )}
     </AnimatedPressable>
   );
 }

@@ -368,6 +368,7 @@ export default function CreateReviewScreen() {
         onPress={handleSubmit}
         disabled={isSubmitting || ratings.overall === 0}
         style={styles.submitButton}
+        testID="button-post-review"
       >
         {isSubmitting ? (
           <ActivityIndicator color={Colors.dark.text} size="small" />
