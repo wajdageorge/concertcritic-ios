@@ -7,6 +7,7 @@ import {
   Pressable,
   Alert,
   Platform,
+  RefreshControl,
 } from "react-native";
 import { useNavigation } from "@react-navigation/native";
 import { useHeaderHeight } from "@react-navigation/elements";
@@ -20,11 +21,43 @@ import { EmptyState } from "@/components/EmptyState";
 import { SkeletonLoader } from "@/components/SkeletonLoader";
 import { ThemedText } from "@/components/ThemedText";
 import { useAuth } from "@/context/AuthContext";
-import { storage } from "@/lib/storage";
+import { getApiUrl } from "@/lib/query-client";
 import { Colors, Spacing, BorderRadius } from "@/constants/theme";
-import type { Review, UserStats } from "@/types";
+import type { Review } from "@/types";
 import type { NativeStackNavigationProp } from "@react-navigation/native-stack";
 import type { RootStackParamList } from "@/navigation/RootStackNavigator";
+
+interface UserStats {
+  concerts: number;
+  artists: number;
+  venues: number;
+}
+
+interface FollowCounts {
+  followers: number;
+  following: number;
+}
+
+interface Accomplishment {
+  id: string;
+  icon: string;
+  title: string;
+  description: string;
+  achieved: boolean;
+}
+
+interface ReviewFromAPI {
+  id: string;
+  userId: string;
+  artistName: string;
+  venueName: string;
+  venueId?: string;
+  date: string;
+  rating: number;
+  reviewText?: string;
+  likesCount: number;
+  createdAt: string;
+}
 
 export default function ProfileScreen() {
   const navigation = useNavigation<NativeStackNavigationProp<RootStackParamList>>();
@@ -34,33 +67,98 @@ export default function ProfileScreen() {
   const { user, signOut } = useAuth();
 
   const [reviews, setReviews] = useState<Review[]>([]);
-  const [stats, setStats] = useState<UserStats>({
-    totalConcerts: 0,
-    uniqueArtists: 0,
-    uniqueVenues: 0,
-  });
+  const [stats, setStats] = useState<UserStats>({ concerts: 0, artists: 0, venues: 0 });
+  const [followCounts, setFollowCounts] = useState<FollowCounts>({ followers: 0, following: 0 });
   const [isLoading, setIsLoading] = useState(true);
+  const [isRefreshing, setIsRefreshing] = useState(false);
+
+  const accomplishments: Accomplishment[] = [
+    {
+      id: "first_review",
+      icon: "edit-3",
+      title: "First Review",
+      description: "Log your first concert",
+      achieved: stats.concerts >= 1,
+    },
+    {
+      id: "five_concerts",
+      icon: "music",
+      title: "Concert Fan",
+      description: "Attend 5 concerts",
+      achieved: stats.concerts >= 5,
+    },
+    {
+      id: "ten_concerts",
+      icon: "award",
+      title: "Concert Enthusiast",
+      description: "Attend 10 concerts",
+      achieved: stats.concerts >= 10,
+    },
+    {
+      id: "five_artists",
+      icon: "users",
+      title: "Variety Seeker",
+      description: "See 5 different artists",
+      achieved: stats.artists >= 5,
+    },
+    {
+      id: "five_venues",
+      icon: "map-pin",
+      title: "Venue Explorer",
+      description: "Visit 5 different venues",
+      achieved: stats.venues >= 5,
+    },
+  ];
 
   const loadUserData = useCallback(async () => {
+    if (!user?.id) return;
+    
     try {
-      const savedReviews = await storage.getReviews();
-      const userReviews = savedReviews.filter((r) => r.userId === user?.id);
-      setReviews(userReviews);
+      const [userResponse, reviewsResponse] = await Promise.all([
+        fetch(`${getApiUrl()}/api/users/${user.id}`),
+        fetch(`${getApiUrl()}/api/reviews?userId=${user.id}`),
+      ]);
 
-      const uniqueArtists = new Set(userReviews.map((r) => r.artistName)).size;
-      const uniqueVenues = new Set(userReviews.map((r) => r.venueName)).size;
+      if (userResponse.ok) {
+        const userData = await userResponse.json();
+        setStats(userData.stats);
+        setFollowCounts(userData.followCounts);
+      }
 
-      setStats({
-        totalConcerts: userReviews.length,
-        uniqueArtists,
-        uniqueVenues,
-      });
+      if (reviewsResponse.ok) {
+        const reviewsData = await reviewsResponse.json();
+        const mappedReviews: Review[] = reviewsData.reviews.map((r: ReviewFromAPI) => ({
+          id: r.id,
+          userId: r.userId,
+          artistName: r.artistName,
+          venueName: r.venueName,
+          concertDate: r.date,
+          rating: r.rating,
+          content: r.reviewText || "",
+          photos: [],
+          createdAt: r.createdAt,
+          likesCount: r.likesCount,
+          commentsCount: 0,
+          isLiked: false,
+          user: {
+            id: user.id,
+            username: user.username,
+            displayName: user.displayName,
+            avatarUrl: user.avatarUrl,
+            bio: user.bio || "",
+            location: user.location || "",
+            createdAt: user.createdAt,
+          },
+        }));
+        setReviews(mappedReviews);
+      }
     } catch (error) {
       console.error("Failed to load user data:", error);
     } finally {
       setIsLoading(false);
+      setIsRefreshing(false);
     }
-  }, [user?.id]);
+  }, [user]);
 
   useEffect(() => {
     loadUserData();
@@ -72,6 +170,11 @@ export default function ProfileScreen() {
     });
     return unsubscribe;
   }, [navigation, loadUserData]);
+
+  const handleRefresh = () => {
+    setIsRefreshing(true);
+    loadUserData();
+  };
 
   const handleEditProfile = () => {
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
@@ -97,10 +200,19 @@ export default function ProfileScreen() {
   };
 
   const handleDelete = async (reviewId: string) => {
-    Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
-    await storage.deleteReview(reviewId);
-    setReviews((prev) => prev.filter((r) => r.id !== reviewId));
-    loadUserData();
+    try {
+      const response = await fetch(`${getApiUrl()}/api/reviews/${reviewId}`, {
+        method: "DELETE",
+      });
+
+      if (response.ok) {
+        Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+        setReviews((prev) => prev.filter((r) => r.id !== reviewId));
+        loadUserData();
+      }
+    } catch (error) {
+      console.error("Failed to delete review:", error);
+    }
   };
 
   const renderHeader = () => (
@@ -131,19 +243,31 @@ export default function ProfileScreen() {
         </View>
       ) : null}
 
+      <View style={styles.followRow}>
+        <Pressable style={styles.followItem}>
+          <ThemedText style={styles.followNumber}>{followCounts.followers}</ThemedText>
+          <ThemedText style={styles.followLabel}>Followers</ThemedText>
+        </Pressable>
+        <View style={styles.followDivider} />
+        <Pressable style={styles.followItem}>
+          <ThemedText style={styles.followNumber}>{followCounts.following}</ThemedText>
+          <ThemedText style={styles.followLabel}>Following</ThemedText>
+        </Pressable>
+      </View>
+
       <View style={styles.statsContainer}>
         <View style={styles.statItem}>
-          <ThemedText style={styles.statNumber}>{stats.totalConcerts}</ThemedText>
+          <ThemedText style={styles.statNumber}>{stats.concerts}</ThemedText>
           <ThemedText style={styles.statLabel}>Concerts</ThemedText>
         </View>
         <View style={styles.statDivider} />
         <View style={styles.statItem}>
-          <ThemedText style={styles.statNumber}>{stats.uniqueArtists}</ThemedText>
+          <ThemedText style={styles.statNumber}>{stats.artists}</ThemedText>
           <ThemedText style={styles.statLabel}>Artists</ThemedText>
         </View>
         <View style={styles.statDivider} />
         <View style={styles.statItem}>
-          <ThemedText style={styles.statNumber}>{stats.uniqueVenues}</ThemedText>
+          <ThemedText style={styles.statNumber}>{stats.venues}</ThemedText>
           <ThemedText style={styles.statLabel}>Venues</ThemedText>
         </View>
       </View>
@@ -163,6 +287,41 @@ export default function ProfileScreen() {
         >
           <Feather name="log-out" size={20} color="#E84855" />
         </Pressable>
+      </View>
+
+      <ThemedText style={styles.sectionTitle}>Accomplishments</ThemedText>
+      <View style={styles.accomplishmentsGrid}>
+        {accomplishments.map((item) => (
+          <View
+            key={item.id}
+            style={[
+              styles.accomplishmentItem,
+              !item.achieved && styles.accomplishmentLocked,
+            ]}
+          >
+            <View
+              style={[
+                styles.accomplishmentIcon,
+                item.achieved && styles.accomplishmentIconAchieved,
+              ]}
+            >
+              <Feather
+                name={item.icon as any}
+                size={20}
+                color={item.achieved ? Colors.dark.backgroundRoot : Colors.dark.textSecondary}
+              />
+            </View>
+            <ThemedText
+              style={[
+                styles.accomplishmentTitle,
+                !item.achieved && styles.accomplishmentTitleLocked,
+              ]}
+              numberOfLines={1}
+            >
+              {item.title}
+            </ThemedText>
+          </View>
+        ))}
       </View>
 
       <ThemedText style={styles.sectionTitle}>My Reviews</ThemedText>
@@ -221,6 +380,13 @@ export default function ProfileScreen() {
           scrollIndicatorInsets={{ bottom: insets.bottom }}
           showsVerticalScrollIndicator={false}
           ListEmptyComponent={renderEmptyState}
+          refreshControl={
+            <RefreshControl
+              refreshing={isRefreshing}
+              onRefresh={handleRefresh}
+              tintColor={Colors.dark.primary}
+            />
+          }
           testID="profile-reviews-list"
         />
       )}
@@ -309,6 +475,30 @@ const styles = StyleSheet.create({
     fontSize: 14,
     color: Colors.dark.textSecondary,
   },
+  followRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    marginTop: Spacing.lg,
+  },
+  followItem: {
+    alignItems: "center",
+    paddingHorizontal: Spacing.xl,
+  },
+  followNumber: {
+    fontSize: 18,
+    fontWeight: "700",
+    color: Colors.dark.text,
+  },
+  followLabel: {
+    fontSize: 13,
+    color: Colors.dark.textSecondary,
+    marginTop: 2,
+  },
+  followDivider: {
+    width: 1,
+    height: 30,
+    backgroundColor: Colors.dark.border,
+  },
   statsContainer: {
     flexDirection: "row",
     alignItems: "center",
@@ -317,7 +507,7 @@ const styles = StyleSheet.create({
     borderRadius: BorderRadius.md,
     paddingVertical: Spacing.lg,
     paddingHorizontal: Spacing.xl,
-    marginTop: Spacing.xl,
+    marginTop: Spacing.lg,
     width: "100%",
   },
   statItem: {
@@ -378,5 +568,43 @@ const styles = StyleSheet.create({
     alignSelf: "flex-start",
     marginTop: Spacing["2xl"],
     marginBottom: Spacing.md,
+  },
+  accomplishmentsGrid: {
+    flexDirection: "row",
+    flexWrap: "wrap",
+    justifyContent: "space-between",
+    width: "100%",
+    gap: Spacing.sm,
+  },
+  accomplishmentItem: {
+    width: "31%",
+    alignItems: "center",
+    backgroundColor: Colors.dark.backgroundSecondary,
+    borderRadius: BorderRadius.md,
+    padding: Spacing.md,
+  },
+  accomplishmentLocked: {
+    opacity: 0.5,
+  },
+  accomplishmentIcon: {
+    width: 40,
+    height: 40,
+    borderRadius: 20,
+    backgroundColor: Colors.dark.backgroundTertiary,
+    alignItems: "center",
+    justifyContent: "center",
+    marginBottom: Spacing.sm,
+  },
+  accomplishmentIconAchieved: {
+    backgroundColor: Colors.dark.primary,
+  },
+  accomplishmentTitle: {
+    fontSize: 12,
+    fontWeight: "600",
+    color: Colors.dark.text,
+    textAlign: "center",
+  },
+  accomplishmentTitleLocked: {
+    color: Colors.dark.textSecondary,
   },
 });

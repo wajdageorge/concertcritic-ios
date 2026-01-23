@@ -188,33 +188,32 @@ export default function CreateReviewScreen() {
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
 
     try {
-      const newReview: Review = {
+      const reviewData = {
         id: Date.now().toString(),
         userId: user.id,
         artistName: selectedConcert.artistName,
         venueName: selectedConcert.venueName,
-        concertDate: selectedConcert.date,
+        venueId: selectedConcert.venueId,
+        date: selectedConcert.date,
         rating: ratings.overall,
-        ratings,
-        content,
-        photos: [],
-        createdAt: new Date().toISOString(),
-        user: {
-          id: user.id,
-          username: user.username,
-          displayName: user.displayName,
-          avatarUrl: user.avatarUrl,
-          bio: user.bio,
-          location: user.location,
-          createdAt: user.createdAt,
-        },
-        likesCount: 0,
-        commentsCount: 0,
-        isLiked: false,
+        performanceRating: ratings.performance,
+        soundQualityRating: ratings.soundQuality,
+        venueRating: ratings.venue,
+        valueRating: ratings.valueForMoney,
+        reviewText: content,
         setlistId: selectedConcert.setlistId,
       };
 
-      await storage.addReview(newReview);
+      const response = await fetch(`${getApiUrl()}/api/reviews`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(reviewData),
+      });
+
+      if (!response.ok) {
+        throw new Error("Failed to create review");
+      }
+
       Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
       navigation.goBack();
     } catch (error) {

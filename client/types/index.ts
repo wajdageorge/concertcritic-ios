@@ -47,6 +47,7 @@ export interface ConcertEvent {
   id: string;
   artistName: string;
   venueName: string;
+  venueId?: string;
   date: string;
   imageUrl?: string;
   city?: string;
