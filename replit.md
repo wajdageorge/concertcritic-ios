@@ -4,18 +4,19 @@ A social journal for live music. Users can track concerts they attend, rate perf
 
 ## Project Overview
 
-ConcertCritic is a React Native (Expo) mobile app with an Express.js backend. It features:
-- **Activity Feed**: Global and Friends feed showing concert reviews
-- **Concert Logging**: Search and log concerts with ratings and reviews
-- **User Profiles**: Stats tracking (concerts, artists, venues) and profile management
-- **Search & Discovery**: Find concerts and users
+ConcertCritic is a React Native (Expo) mobile app with an Express.js backend and PostgreSQL database. It features:
+- **Activity Feed**: Global and Friends feed showing concert reviews with user search
+- **Concert Logging**: Search and log concerts with detailed ratings and reviews
+- **User Profiles**: Stats tracking (concerts, artists, venues), accomplishments, and followers/following
+- **Venue Discovery**: Browse venues with city filtering and view venue details with aggregated reviews
+- **Search & Discovery**: Find concerts, venues, and users
 
 ## Tech Stack
 
 - **Frontend**: React Native with Expo (iOS 26+ liquid glass design principles)
 - **Backend**: Express.js serving API routes and static Expo files
+- **Database**: PostgreSQL with Drizzle ORM
 - **State Management**: React Query, React Context
-- **Local Storage**: AsyncStorage for user data and reviews
 - **UI Components**: Custom components with React Native Reanimated animations
 
 ## Project Structure
@@ -30,6 +31,7 @@ client/
 │   ├── EmptyState.tsx
 │   ├── ErrorBoundary.tsx
 │   ├── ErrorFallback.tsx
+│   ├── FilterModal.tsx      # Reusable filter modal (city/date/venue)
 │   ├── HeaderTitle.tsx
 │   ├── Input.tsx
 │   ├── RatingStars.tsx
@@ -49,23 +51,37 @@ client/
 │   ├── MainTabNavigator.tsx
 │   └── RootStackNavigator.tsx
 ├── screens/
-│   ├── ActivityScreen.tsx
-│   ├── CreateReviewScreen.tsx
-│   ├── DiscoverScreen.tsx
+│   ├── ActivityScreen.tsx      # Feed with user search
+│   ├── CreateReviewScreen.tsx  # Log concerts with search
+│   ├── DiscoverScreen.tsx      # Upcoming/Past tabs with filters
 │   ├── EditProfileScreen.tsx
 │   ├── LoginScreen.tsx
-│   ├── ProfileScreen.tsx
+│   ├── ProfileScreen.tsx       # Stats, accomplishments, followers
 │   ├── ReviewDetailScreen.tsx
 │   ├── UserProfileScreen.tsx
-│   └── VenuesScreen.tsx
+│   ├── VenueDetailScreen.tsx   # Venue info with aggregated reviews
+│   └── VenuesScreen.tsx        # Venue list with city search
 └── types/
     └── index.ts         # TypeScript types
 
 server/
+├── db.ts                # Database connection
 ├── index.ts             # Express server setup
 ├── routes.ts            # API routes
-└── storage.ts           # Server-side storage
+└── storage.ts           # DatabaseStorage class
+
+shared/
+└── schema.ts            # Drizzle ORM schema (users, reviews, venues, followers, likes)
 ```
+
+## Database Schema
+
+### Tables
+- **users**: id, email, username, displayName, avatarUrl, bio, location, passwordHash, createdAt
+- **reviews**: id, userId, artistName, venueName, venueId, date, rating, performanceRating, soundQualityRating, venueRating, valueRating, reviewText, setlistId, createdAt
+- **venues**: id, name, city, state, country, address, capacity, imageUrl, ticketmasterId, createdAt
+- **followers**: id, followerId, followingId, createdAt
+- **likes**: id, userId, reviewId, createdAt
 
 ## Design System
 
@@ -93,6 +109,7 @@ server/
 
 1. **Backend**: `npm run server:dev` (runs on port 5000)
 2. **Frontend**: `npm run expo:dev` (runs on port 8081)
+3. **Database**: PostgreSQL via Drizzle ORM
 
 ## Key Features
 
@@ -101,23 +118,25 @@ server/
 - Auth state persisted in AsyncStorage
 - Protected routes using AuthContext
 
-### Feed Screen
+### Activity Screen
 - Global and Friends feed tabs
+- User search functionality with real-time results
 - Pull-to-refresh
 - Animated review cards with staggered entry
-- Floating action button to create reviews
 - Like and delete functionality
 
 ### Create Review Flow
-1. Search for a concert
+1. Search for a concert (uses setlist.fm API)
 2. Select concert (pre-fills artist, venue, date)
-3. Rate 1-5 stars
+3. Rate 1-5 stars across 4 categories
 4. Write review text
-5. Submit
+5. Submit to API
 
 ### Profile Screen
 - Avatar, display name, username
+- Followers and following counts
 - Stats: Total concerts, unique artists, unique venues
+- Accomplishments section with achievement badges
 - User's reviews list
 - Edit profile and sign out
 
@@ -125,41 +144,86 @@ server/
 - **Upcoming Tab**: Fetches real events from Ticketmaster API
   - Shows artist, venue, date, city, price range
   - Event images from Ticketmaster
+  - City/date filter support
   - Tap to log a review
 - **Past Tab**: Searches setlist.fm for past concerts
   - Shows historical concerts with setlist data
   - Artist search functionality
 
-### Review Detail Screen
-- Full rating breakdown (Performance, Sound Quality, Venue, Value for Money)
-- Overall rating with calculated average
-- Review text and metadata
+### Venues Screen
+- City search for filtering venues
+- Venue list from Ticketmaster API
+- Tap to view venue details
 
-## API Integrations
+### Venue Detail Screen
+- Venue name, city, address, capacity
+- Average rating from user reviews (or N/A)
+- List of reviews for the venue
+- Link to Ticketmaster
 
-### Ticketmaster API
-- Endpoint: `/api/ticketmaster/events`
-- Used for discovering upcoming concerts
-- Requires `TICKETMASTER_API_KEY` secret
+## API Endpoints
 
-### setlist.fm API
-- Endpoint: `/api/setlist/search`, `/api/setlist/:id`
-- Used for past concert data and setlists
-- Requires `SETLIST_FM_API_KEY` secret
+### Reviews
+- `GET /api/reviews` - Get all reviews (with optional userId filter)
+- `POST /api/reviews` - Create a new review
+- `DELETE /api/reviews/:id` - Delete a review
+- `POST /api/reviews/:id/like` - Like a review
+- `DELETE /api/reviews/:id/like` - Unlike a review
+
+### Users
+- `GET /api/users/:id` - Get user with stats and follow counts
+- `GET /api/users/search?q=` - Search users by username
+- `POST /api/users/:id/follow` - Follow a user
+- `DELETE /api/users/:id/follow` - Unfollow a user
+
+### Venues
+- `GET /api/venues` - Search venues
+- `GET /api/venues/:id` - Get venue details with reviews
+
+### External APIs
+- `GET /api/ticketmaster/events` - Upcoming events (city/date filters)
+- `GET /api/ticketmaster/venues` - Search venues
+- `GET /api/setlist/search` - Search past concerts
+- `GET /api/setlist/:id` - Get setlist details
+
+## API Keys Required
+
+- `TICKETMASTER_API_KEY` - Ticketmaster Discovery API
+- `TICKETMASTER_SECRET` - Ticketmaster API secret
+- `SETLIST_FM_API_KEY` - setlist.fm API key
+- `SESSION_SECRET` - Session encryption key
 
 ## Recent Changes
+
+- January 2026: PostgreSQL Database Integration
+  - Migrated from AsyncStorage to PostgreSQL with Drizzle ORM
+  - Added reviews, venues, followers, and likes tables
+  - All screens now use API endpoints for data
+
+- January 2026: Social Features
+  - Added followers/following system
+  - User search on Activity screen
+  - Follow/unfollow functionality
+
+- January 2026: Profile Enhancements
+  - Added accomplishments/badges system
+  - Followers/following counts display
+  - Enhanced stats display
+
+- January 2026: Venue Features
+  - VenueDetailScreen with address, capacity, aggregated reviews
+  - VenuesScreen with city search filtering
+  - Integration with Ticketmaster Venues API
+
+- January 2026: Filtering
+  - FilterModal component for reusable city/date/venue filters
+  - Discover screen city/date filtering
+  - Venues screen city filtering
 
 - January 2026: Ticketmaster Integration
   - Added Ticketmaster API for upcoming events
   - Updated Discover screen with Upcoming/Past tabs
   - Real event data with images and pricing
-
-- January 2026: Initial MVP implementation
-  - Authentication system with required login
-  - 5-tab bottom navigation (Discover, Venues, +, Activity, Profile)
-  - Detailed rating breakdown (5 categories)
-  - setlist.fm API integration for past concerts
-  - Dark theme with blue accent (#4AC3E0)
 
 ## User Preferences
 

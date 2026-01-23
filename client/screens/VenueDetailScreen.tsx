@@ -232,7 +232,7 @@ export default function VenueDetailScreen() {
 
   const renderEmptyReviews = () => (
     <EmptyState
-      image={require("../../assets/images/empty-reviews.png")}
+      image={require("../../assets/images/empty-feed.png")}
       title="No reviews yet"
       message="Be the first to review this venue!"
     />
