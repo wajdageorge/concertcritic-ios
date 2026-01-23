@@ -168,7 +168,11 @@ export default function EditProfileScreen() {
     try {
       let finalAvatarUrl = avatarUri;
       
-      if (avatarUri && avatarUri !== user?.avatarUrl && avatarUri.startsWith("file://")) {
+      const needsUpload = avatarUri && 
+        avatarUri !== user?.avatarUrl && 
+        (avatarUri.startsWith("file://") || avatarUri.startsWith("blob:") || avatarUri.startsWith("data:"));
+      
+      if (needsUpload) {
         const uploadedUrl = await uploadImage(avatarUri);
         if (uploadedUrl) {
           finalAvatarUrl = uploadedUrl;

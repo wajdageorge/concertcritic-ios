@@ -92,7 +92,7 @@ export default function DiscoverScreen() {
     }
   }, []);
 
-  const searchPastConcerts = useCallback(async (query: string) => {
+  const searchPastConcerts = useCallback(async (query: string, filterValues?: FilterValues) => {
     if (!query.trim()) {
       setPastConcerts([]);
       setHasSearched(false);
@@ -105,12 +105,25 @@ export default function DiscoverScreen() {
     try {
       const url = new URL("/api/setlist/search", getApiUrl());
       url.searchParams.set("artistName", query);
+      if (filterValues?.year) {
+        url.searchParams.set("year", String(filterValues.year));
+      }
+      if (filterValues?.city) {
+        url.searchParams.set("cityName", filterValues.city);
+      }
       
       const response = await fetch(url.toString());
       const data = await response.json();
       
       if (data.setlists) {
-        setPastConcerts(data.setlists);
+        let results = data.setlists;
+        if (filterValues?.city) {
+          const cityLower = filterValues.city.toLowerCase();
+          results = results.filter((c: ConcertEvent) => 
+            c.city?.toLowerCase().includes(cityLower)
+          );
+        }
+        setPastConcerts(results);
       } else {
         setPastConcerts([]);
       }
@@ -134,7 +147,7 @@ export default function DiscoverScreen() {
     if (searchType === 0) {
       fetchUpcomingEvents(searchQuery, filters);
     } else {
-      searchPastConcerts(searchQuery);
+      searchPastConcerts(searchQuery, filters);
     }
   };
 
@@ -143,7 +156,7 @@ export default function DiscoverScreen() {
     if (searchType === 0) {
       fetchUpcomingEvents(searchQuery, filters);
     } else {
-      searchPastConcerts(searchQuery);
+      searchPastConcerts(searchQuery, filters);
     }
   };
 
@@ -162,6 +175,8 @@ export default function DiscoverScreen() {
     setFilters(newFilters);
     if (searchType === 0) {
       fetchUpcomingEvents(searchQuery, newFilters);
+    } else if (searchQuery.trim()) {
+      searchPastConcerts(searchQuery, newFilters);
     }
   };
 
@@ -295,23 +310,21 @@ export default function DiscoverScreen() {
               testID="input-discover-search"
             />
           </View>
-          {searchType === 0 ? (
-            <Pressable
-              style={[styles.filterButton, activeFilterCount > 0 && styles.filterButtonActive]}
-              onPress={() => {
-                Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
-                setShowFilterModal(true);
-              }}
-              testID="button-filter"
-            >
-              <Feather name="sliders" size={20} color={activeFilterCount > 0 ? Colors.dark.backgroundRoot : Colors.dark.text} />
-              {activeFilterCount > 0 ? (
-                <View style={styles.filterBadge}>
-                  <Text style={styles.filterBadgeText}>{activeFilterCount}</Text>
-                </View>
-              ) : null}
-            </Pressable>
-          ) : null}
+          <Pressable
+            style={[styles.filterButton, activeFilterCount > 0 && styles.filterButtonActive]}
+            onPress={() => {
+              Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+              setShowFilterModal(true);
+            }}
+            testID="button-filter"
+          >
+            <Feather name="sliders" size={20} color={activeFilterCount > 0 ? Colors.dark.backgroundRoot : Colors.dark.text} />
+            {activeFilterCount > 0 ? (
+              <View style={styles.filterBadge}>
+                <Text style={styles.filterBadgeText}>{activeFilterCount}</Text>
+              </View>
+            ) : null}
+          </Pressable>
         </View>
       </View>
 
@@ -382,9 +395,10 @@ export default function DiscoverScreen() {
         onClose={() => setShowFilterModal(false)}
         onApply={handleApplyFilters}
         initialValues={filters}
-        showDateFilters={true}
+        showDateFilters={searchType === 0}
+        showYearFilter={searchType === 1}
         showVenueFilter={false}
-        title="Filter Events"
+        title={searchType === 0 ? "Filter Events" : "Filter Past Concerts"}
       />
     </View>
   );

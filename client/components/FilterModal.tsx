@@ -18,6 +18,7 @@ export interface FilterValues {
   startDate?: string;
   endDate?: string;
   venue?: string;
+  year?: number;
 }
 
 interface FilterModalProps {
@@ -27,6 +28,7 @@ interface FilterModalProps {
   initialValues?: FilterValues;
   showDateFilters?: boolean;
   showVenueFilter?: boolean;
+  showYearFilter?: boolean;
   title?: string;
 }
 
@@ -37,12 +39,17 @@ export function FilterModal({
   initialValues,
   showDateFilters = true,
   showVenueFilter = false,
+  showYearFilter = false,
   title = "Filters",
 }: FilterModalProps) {
   const [city, setCity] = useState(initialValues?.city || "");
   const [venue, setVenue] = useState(initialValues?.venue || "");
   const [startDate, setStartDate] = useState(initialValues?.startDate || "");
   const [endDate, setEndDate] = useState(initialValues?.endDate || "");
+  const [year, setYear] = useState<number | undefined>(initialValues?.year);
+
+  const currentYear = new Date().getFullYear();
+  const years = Array.from({ length: 31 }, (_, i) => currentYear - i);
 
   useEffect(() => {
     if (visible && initialValues) {
@@ -50,6 +57,7 @@ export function FilterModal({
       setVenue(initialValues.venue || "");
       setStartDate(initialValues.startDate || "");
       setEndDate(initialValues.endDate || "");
+      setYear(initialValues.year);
     }
   }, [visible, initialValues]);
 
@@ -60,6 +68,7 @@ export function FilterModal({
       venue: venue.trim() || undefined,
       startDate: startDate.trim() || undefined,
       endDate: endDate.trim() || undefined,
+      year: year,
     });
     onClose();
   };
@@ -70,11 +79,12 @@ export function FilterModal({
     setVenue("");
     setStartDate("");
     setEndDate("");
+    setYear(undefined);
     onApply({});
     onClose();
   };
 
-  const hasFilters = city || venue || startDate || endDate;
+  const hasFilters = city || venue || startDate || endDate || year;
 
   return (
     <Modal
@@ -159,6 +169,46 @@ export function FilterModal({
                   </View>
                 </View>
               </>
+            ) : null}
+
+            {showYearFilter ? (
+              <View style={styles.field}>
+                <ThemedText style={styles.label}>Year</ThemedText>
+                <ScrollView 
+                  horizontal 
+                  showsHorizontalScrollIndicator={false}
+                  style={styles.yearScroll}
+                  contentContainerStyle={styles.yearScrollContent}
+                >
+                  <Pressable
+                    style={[styles.yearOption, !year && styles.yearOptionActive]}
+                    onPress={() => {
+                      Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+                      setYear(undefined);
+                    }}
+                    testID="filter-year-any"
+                  >
+                    <ThemedText style={[styles.yearText, !year && styles.yearTextActive]}>
+                      Any
+                    </ThemedText>
+                  </Pressable>
+                  {years.map((y) => (
+                    <Pressable
+                      key={y}
+                      style={[styles.yearOption, year === y && styles.yearOptionActive]}
+                      onPress={() => {
+                        Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+                        setYear(y);
+                      }}
+                      testID={`filter-year-${y}`}
+                    >
+                      <ThemedText style={[styles.yearText, year === y && styles.yearTextActive]}>
+                        {y}
+                      </ThemedText>
+                    </Pressable>
+                  ))}
+                </ScrollView>
+              </View>
             ) : null}
           </ScrollView>
 
@@ -253,5 +303,32 @@ const styles = StyleSheet.create({
   },
   applyButtonContainer: {
     flex: 1,
+  },
+  yearScroll: {
+    maxHeight: 44,
+  },
+  yearScrollContent: {
+    gap: Spacing.sm,
+  },
+  yearOption: {
+    paddingHorizontal: Spacing.lg,
+    paddingVertical: Spacing.sm,
+    borderRadius: BorderRadius.full,
+    backgroundColor: Colors.dark.backgroundTertiary,
+    borderWidth: 1,
+    borderColor: Colors.dark.border,
+  },
+  yearOptionActive: {
+    backgroundColor: Colors.dark.primary,
+    borderColor: Colors.dark.primary,
+  },
+  yearText: {
+    fontSize: 14,
+    fontWeight: "500",
+    color: Colors.dark.textSecondary,
+  },
+  yearTextActive: {
+    color: Colors.dark.backgroundRoot,
+    fontWeight: "600",
   },
 });
