@@ -161,7 +161,7 @@ export default function ProfileScreen() {
           style={styles.signOutButton}
           testID="button-sign-out"
         >
-          <Feather name="log-out" size={20} color={Colors.dark.primary} />
+          <Feather name="log-out" size={20} color="#E84855" />
         </Pressable>
       </View>
 
@@ -369,7 +369,7 @@ const styles = StyleSheet.create({
     alignItems: "center",
     justifyContent: "center",
     borderWidth: 1,
-    borderColor: Colors.dark.primary,
+    borderColor: "#E84855",
   },
   sectionTitle: {
     fontSize: 18,

@@ -91,7 +91,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: Spacing.lg,
   },
   inputError: {
-    borderColor: Colors.dark.primary,
+    borderColor: "#E84855",
   },
   inputDisabled: {
     opacity: 0.5,
@@ -110,7 +110,7 @@ const styles = StyleSheet.create({
   },
   error: {
     fontSize: 13,
-    color: Colors.dark.primary,
+    color: "#E84855",
     marginTop: Spacing.xs,
   },
 });

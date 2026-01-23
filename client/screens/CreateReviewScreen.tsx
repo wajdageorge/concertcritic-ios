@@ -4,7 +4,6 @@ import {
   StyleSheet,
   TextInput,
   FlatList,
-  Pressable,
   ActivityIndicator,
 } from "react-native";
 import { useNavigation, useRoute, RouteProp } from "@react-navigation/native";

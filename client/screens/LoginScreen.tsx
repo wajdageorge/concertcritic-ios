@@ -60,7 +60,7 @@ export default function LoginScreen() {
 
   return (
     <LinearGradient
-      colors={[Colors.dark.secondary, Colors.dark.backgroundRoot]}
+      colors={["#1A1A24", Colors.dark.backgroundRoot]}
       start={{ x: 0.5, y: 0 }}
       end={{ x: 0.5, y: 0.6 }}
       style={styles.gradient}
@@ -81,7 +81,6 @@ export default function LoginScreen() {
             style={styles.logo}
             resizeMode="contain"
           />
-          <ThemedText style={styles.title}>ConcertCritic</ThemedText>
           <ThemedText style={styles.subtitle}>
             Your social journal for live music
           </ThemedText>
@@ -177,15 +176,9 @@ const styles = StyleSheet.create({
     marginBottom: Spacing["4xl"],
   },
   logo: {
-    width: 100,
-    height: 100,
+    width: 220,
+    height: 120,
     marginBottom: Spacing.lg,
-  },
-  title: {
-    fontSize: 36,
-    fontWeight: "700",
-    color: Colors.dark.text,
-    marginBottom: Spacing.xs,
   },
   subtitle: {
     fontSize: 16,
@@ -197,7 +190,7 @@ const styles = StyleSheet.create({
   },
   error: {
     fontSize: 14,
-    color: Colors.dark.primary,
+    color: "#E84855",
     textAlign: "center",
     marginBottom: Spacing.lg,
   },

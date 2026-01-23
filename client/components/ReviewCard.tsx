@@ -115,7 +115,7 @@ export function ReviewCard({
             hitSlop={8}
             testID={`delete-button-${review.id}`}
           >
-            <Feather name="trash-2" size={18} color={Colors.dark.primary} />
+            <Feather name="trash-2" size={18} color="#E84855" />
           </Pressable>
         ) : null}
       </View>
@@ -156,7 +156,7 @@ export function ReviewCard({
           <Feather
             name="heart"
             size={18}
-            color={review.isLiked ? Colors.dark.primary : Colors.dark.textSecondary}
+            color={review.isLiked ? "#E84855" : Colors.dark.textSecondary}
             style={review.isLiked ? styles.likedHeart : undefined}
           />
           <ThemedText
@@ -275,10 +275,10 @@ const styles = StyleSheet.create({
     color: Colors.dark.textSecondary,
   },
   likedText: {
-    color: Colors.dark.primary,
+    color: "#E84855",
   },
   likedHeart: {
-    textShadowColor: Colors.dark.primary,
+    textShadowColor: "#E84855",
     textShadowOffset: { width: 0, height: 0 },
     textShadowRadius: 6,
   },

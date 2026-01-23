@@ -32,15 +32,6 @@ export function ConcertEventCard({ concert, onPress }: ConcertEventCardProps) {
     scale.value = withSpring(1, { damping: 15 });
   };
 
-  const formatDate = (dateString: string) => {
-    return new Date(dateString).toLocaleDateString("en-US", {
-      weekday: "short",
-      month: "short",
-      day: "numeric",
-      year: "numeric",
-    });
-  };
-
   return (
     <AnimatedPressable
       onPress={onPress}

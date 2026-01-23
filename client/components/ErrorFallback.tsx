@@ -10,7 +10,6 @@ import {
   Image,
 } from "react-native";
 import { Feather } from "@expo/vector-icons";
-import { ThemedView } from "@/components/ThemedView";
 import { ThemedText } from "@/components/ThemedText";
 import { Colors, Spacing, BorderRadius, Fonts } from "@/constants/theme";
 
@@ -148,9 +147,8 @@ const styles = StyleSheet.create({
     maxWidth: 600,
   },
   logo: {
-    width: 80,
-    height: 80,
-    borderRadius: 16,
+    width: 180,
+    height: 100,
     marginBottom: Spacing.md,
   },
   title: {
