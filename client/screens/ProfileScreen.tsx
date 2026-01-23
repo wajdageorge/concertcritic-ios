@@ -165,8 +165,10 @@ export default function ProfileScreen() {
   }, [user?.id, refreshUser]);
 
   useEffect(() => {
-    loadUserData(false);
-  }, []);
+    if (user?.id) {
+      loadUserData(true);
+    }
+  }, [user?.id]);
 
   useEffect(() => {
     const unsubscribe = navigation.addListener("focus", () => {
