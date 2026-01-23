@@ -1,38 +1,307 @@
-import { type User, type InsertUser } from "@shared/schema";
-import { randomUUID } from "crypto";
-
-// modify the interface with any CRUD methods
-// you might need
+import { type User, type InsertUser, type Review, type InsertReview, type Venue, users, reviews, venues, followers, likes } from "@shared/schema";
+import { db } from "./db";
+import { eq, and, sql, ilike, desc, count, countDistinct } from "drizzle-orm";
 
 export interface IStorage {
   getUser(id: string): Promise<User | undefined>;
   getUserByUsername(username: string): Promise<User | undefined>;
+  getUserByEmail(email: string): Promise<User | undefined>;
   createUser(user: InsertUser): Promise<User>;
+  updateUser(id: string, data: Partial<User>): Promise<User | undefined>;
+  searchUsers(query: string): Promise<User[]>;
+  
+  createReview(review: InsertReview): Promise<Review>;
+  getReview(id: string): Promise<Review | undefined>;
+  getReviewsByUser(userId: string): Promise<Review[]>;
+  getReviewsByVenue(venueId: string): Promise<Review[]>;
+  getAllReviews(limit?: number): Promise<Review[]>;
+  getVenueAverageRating(venueId: string): Promise<{ avgRating: number; reviewCount: number } | null>;
+  deleteReview(id: string): Promise<void>;
+  
+  getUserStats(userId: string): Promise<{ concerts: number; artists: number; venues: number }>;
+  
+  getOrCreateVenue(venue: Partial<Venue> & { id: string; name: string }): Promise<Venue>;
+  getVenue(id: string): Promise<Venue | undefined>;
+  getVenuesByCity(city: string): Promise<Venue[]>;
+  
+  followUser(followerId: string, followingId: string): Promise<void>;
+  unfollowUser(followerId: string, followingId: string): Promise<void>;
+  getFollowers(userId: string): Promise<User[]>;
+  getFollowing(userId: string): Promise<User[]>;
+  getFollowCounts(userId: string): Promise<{ followers: number; following: number }>;
+  isFollowing(followerId: string, followingId: string): Promise<boolean>;
+  
+  likeReview(userId: string, reviewId: string): Promise<void>;
+  unlikeReview(userId: string, reviewId: string): Promise<void>;
+  isLiked(userId: string, reviewId: string): Promise<boolean>;
 }
 
-export class MemStorage implements IStorage {
-  private users: Map<string, User>;
-
-  constructor() {
-    this.users = new Map();
-  }
-
+export class DatabaseStorage implements IStorage {
   async getUser(id: string): Promise<User | undefined> {
-    return this.users.get(id);
+    const [user] = await db.select().from(users).where(eq(users.id, id));
+    return user || undefined;
   }
 
   async getUserByUsername(username: string): Promise<User | undefined> {
-    return Array.from(this.users.values()).find(
-      (user) => user.username === username,
-    );
+    const [user] = await db.select().from(users).where(eq(users.username, username));
+    return user || undefined;
+  }
+
+  async getUserByEmail(email: string): Promise<User | undefined> {
+    const [user] = await db.select().from(users).where(eq(users.email, email));
+    return user || undefined;
   }
 
   async createUser(insertUser: InsertUser): Promise<User> {
-    const id = randomUUID();
-    const user: User = { ...insertUser, id };
-    this.users.set(id, user);
+    const [user] = await db
+      .insert(users)
+      .values({
+        ...insertUser,
+        displayName: insertUser.displayName || insertUser.username,
+      })
+      .returning();
     return user;
+  }
+
+  async updateUser(id: string, data: Partial<User>): Promise<User | undefined> {
+    const [user] = await db
+      .update(users)
+      .set(data)
+      .where(eq(users.id, id))
+      .returning();
+    return user || undefined;
+  }
+
+  async searchUsers(query: string): Promise<User[]> {
+    return db
+      .select()
+      .from(users)
+      .where(
+        sql`${users.username} ILIKE ${'%' + query + '%'} OR ${users.displayName} ILIKE ${'%' + query + '%'}`
+      )
+      .limit(20);
+  }
+
+  async createReview(review: InsertReview): Promise<Review> {
+    const [newReview] = await db
+      .insert(reviews)
+      .values(review)
+      .returning();
+    return newReview;
+  }
+
+  async getReview(id: string): Promise<Review | undefined> {
+    const [review] = await db.select().from(reviews).where(eq(reviews.id, id));
+    return review || undefined;
+  }
+
+  async getReviewsByUser(userId: string): Promise<Review[]> {
+    return db
+      .select()
+      .from(reviews)
+      .where(eq(reviews.userId, userId))
+      .orderBy(desc(reviews.createdAt));
+  }
+
+  async getReviewsByVenue(venueId: string): Promise<Review[]> {
+    return db
+      .select()
+      .from(reviews)
+      .where(eq(reviews.venueId, venueId))
+      .orderBy(desc(reviews.createdAt));
+  }
+
+  async getAllReviews(limit: number = 50): Promise<Review[]> {
+    return db
+      .select()
+      .from(reviews)
+      .orderBy(desc(reviews.createdAt))
+      .limit(limit);
+  }
+
+  async getVenueAverageRating(venueId: string): Promise<{ avgRating: number; reviewCount: number } | null> {
+    const result = await db
+      .select({
+        avgRating: sql<number>`AVG(${reviews.rating})`,
+        reviewCount: count(),
+      })
+      .from(reviews)
+      .where(eq(reviews.venueId, venueId));
+    
+    if (result[0] && result[0].reviewCount > 0) {
+      return {
+        avgRating: Math.round(result[0].avgRating * 10) / 10,
+        reviewCount: result[0].reviewCount,
+      };
+    }
+    return null;
+  }
+
+  async deleteReview(id: string): Promise<void> {
+    await db.delete(reviews).where(eq(reviews.id, id));
+  }
+
+  async getUserStats(userId: string): Promise<{ concerts: number; artists: number; venues: number }> {
+    const [stats] = await db
+      .select({
+        concerts: count(),
+        artists: countDistinct(reviews.artistName),
+        venues: countDistinct(reviews.venueName),
+      })
+      .from(reviews)
+      .where(eq(reviews.userId, userId));
+    
+    return {
+      concerts: stats?.concerts || 0,
+      artists: stats?.artists || 0,
+      venues: stats?.venues || 0,
+    };
+  }
+
+  async getOrCreateVenue(venue: Partial<Venue> & { id: string; name: string }): Promise<Venue> {
+    const existing = await this.getVenue(venue.id);
+    if (existing) {
+      const [updated] = await db
+        .update(venues)
+        .set({ ...venue, updatedAt: new Date() })
+        .where(eq(venues.id, venue.id))
+        .returning();
+      return updated;
+    }
+    
+    const [newVenue] = await db
+      .insert(venues)
+      .values(venue as any)
+      .returning();
+    return newVenue;
+  }
+
+  async getVenue(id: string): Promise<Venue | undefined> {
+    const [venue] = await db.select().from(venues).where(eq(venues.id, id));
+    return venue || undefined;
+  }
+
+  async getVenuesByCity(city: string): Promise<Venue[]> {
+    return db
+      .select()
+      .from(venues)
+      .where(ilike(venues.city, `%${city}%`))
+      .orderBy(venues.name);
+  }
+
+  async followUser(followerId: string, followingId: string): Promise<void> {
+    await db
+      .insert(followers)
+      .values({ followerId, followingId })
+      .onConflictDoNothing();
+  }
+
+  async unfollowUser(followerId: string, followingId: string): Promise<void> {
+    await db
+      .delete(followers)
+      .where(
+        and(
+          eq(followers.followerId, followerId),
+          eq(followers.followingId, followingId)
+        )
+      );
+  }
+
+  async getFollowers(userId: string): Promise<User[]> {
+    const result = await db
+      .select({ user: users })
+      .from(followers)
+      .innerJoin(users, eq(followers.followerId, users.id))
+      .where(eq(followers.followingId, userId));
+    return result.map(r => r.user);
+  }
+
+  async getFollowing(userId: string): Promise<User[]> {
+    const result = await db
+      .select({ user: users })
+      .from(followers)
+      .innerJoin(users, eq(followers.followingId, users.id))
+      .where(eq(followers.followerId, userId));
+    return result.map(r => r.user);
+  }
+
+  async getFollowCounts(userId: string): Promise<{ followers: number; following: number }> {
+    const [followerCount] = await db
+      .select({ count: count() })
+      .from(followers)
+      .where(eq(followers.followingId, userId));
+    
+    const [followingCount] = await db
+      .select({ count: count() })
+      .from(followers)
+      .where(eq(followers.followerId, userId));
+    
+    return {
+      followers: followerCount?.count || 0,
+      following: followingCount?.count || 0,
+    };
+  }
+
+  async isFollowing(followerId: string, followingId: string): Promise<boolean> {
+    const [result] = await db
+      .select()
+      .from(followers)
+      .where(
+        and(
+          eq(followers.followerId, followerId),
+          eq(followers.followingId, followingId)
+        )
+      );
+    return !!result;
+  }
+
+  async likeReview(userId: string, reviewId: string): Promise<void> {
+    await db.transaction(async (tx) => {
+      await tx
+        .insert(likes)
+        .values({ userId, reviewId })
+        .onConflictDoNothing();
+      
+      await tx
+        .update(reviews)
+        .set({ likesCount: sql`${reviews.likesCount} + 1` })
+        .where(eq(reviews.id, reviewId));
+    });
+  }
+
+  async unlikeReview(userId: string, reviewId: string): Promise<void> {
+    await db.transaction(async (tx) => {
+      const deleted = await tx
+        .delete(likes)
+        .where(
+          and(
+            eq(likes.userId, userId),
+            eq(likes.reviewId, reviewId)
+          )
+        )
+        .returning();
+      
+      if (deleted.length > 0) {
+        await tx
+          .update(reviews)
+          .set({ likesCount: sql`GREATEST(${reviews.likesCount} - 1, 0)` })
+          .where(eq(reviews.id, reviewId));
+      }
+    });
+  }
+
+  async isLiked(userId: string, reviewId: string): Promise<boolean> {
+    const [result] = await db
+      .select()
+      .from(likes)
+      .where(
+        and(
+          eq(likes.userId, userId),
+          eq(likes.reviewId, reviewId)
+        )
+      );
+    return !!result;
   }
 }
 
-export const storage = new MemStorage();
+export const storage = new DatabaseStorage();

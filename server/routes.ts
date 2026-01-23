@@ -1,5 +1,6 @@
 import type { Express } from "express";
 import { createServer, type Server } from "node:http";
+import { storage } from "./storage";
 
 const SETLIST_FM_API_KEY = process.env.SETLIST_FM_API_KEY;
 const SETLIST_FM_BASE_URL = "https://api.setlist.fm/rest/1.0";
@@ -286,7 +287,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
   });
 
   app.get("/api/ticketmaster/events", async (req, res) => {
-    const { keyword, city, page = "0", size = "20" } = req.query;
+    const { keyword, city, venueId, startDate, endDate, page = "0", size = "20" } = req.query;
 
     if (!TICKETMASTER_API_KEY) {
       console.error("TICKETMASTER_API_KEY not configured");
@@ -307,6 +308,18 @@ export async function registerRoutes(app: Express): Promise<Server> {
       
       if (city && typeof city === "string") {
         url.searchParams.set("city", city);
+      }
+
+      if (venueId && typeof venueId === "string") {
+        url.searchParams.set("venueId", venueId);
+      }
+
+      if (startDate && typeof startDate === "string") {
+        url.searchParams.set("startDateTime", `${startDate}T00:00:00Z`);
+      }
+
+      if (endDate && typeof endDate === "string") {
+        url.searchParams.set("endDateTime", `${endDate}T23:59:59Z`);
       }
 
       const response = await fetch(url.toString());
@@ -361,6 +374,378 @@ export async function registerRoutes(app: Express): Promise<Server> {
     } catch (error) {
       console.error("Ticketmaster featured error:", error);
       return res.status(500).json({ error: "Failed to get featured events" });
+    }
+  });
+
+  app.get("/api/ticketmaster/venues", async (req, res) => {
+    const { city, keyword, page = "0", size = "20" } = req.query;
+
+    if (!TICKETMASTER_API_KEY) {
+      return res.status(500).json({ error: "Ticketmaster API not configured" });
+    }
+
+    try {
+      const url = new URL(`${TICKETMASTER_BASE_URL}/venues.json`);
+      url.searchParams.set("apikey", TICKETMASTER_API_KEY);
+      url.searchParams.set("size", String(size));
+      url.searchParams.set("page", String(page));
+      
+      if (city && typeof city === "string") {
+        url.searchParams.set("city", city);
+      }
+      if (keyword && typeof keyword === "string") {
+        url.searchParams.set("keyword", keyword);
+      }
+
+      const response = await fetch(url.toString());
+
+      if (!response.ok) {
+        throw new Error(`Ticketmaster API error: ${response.status}`);
+      }
+
+      const data = await response.json();
+      const venues = data._embedded?.venues?.map((v: any) => ({
+        id: v.id,
+        name: v.name,
+        address: v.address?.line1,
+        city: v.city?.name,
+        state: v.state?.name,
+        country: v.country?.name,
+        postalCode: v.postalCode,
+        latitude: v.location?.latitude ? parseFloat(v.location.latitude) : null,
+        longitude: v.location?.longitude ? parseFloat(v.location.longitude) : null,
+        imageUrl: v.images?.[0]?.url,
+        ticketmasterUrl: v.url,
+      })) || [];
+
+      return res.json({ venues, page: data.page });
+    } catch (error) {
+      console.error("Ticketmaster venues error:", error);
+      return res.status(500).json({ error: "Failed to search venues" });
+    }
+  });
+
+  app.post("/api/auth/signup", async (req, res) => {
+    try {
+      const { username, email, password, displayName } = req.body;
+
+      if (!username || !email || !password) {
+        return res.status(400).json({ error: "Username, email, and password are required" });
+      }
+
+      const existingUser = await storage.getUserByEmail(email);
+      if (existingUser) {
+        return res.status(400).json({ error: "Email already in use" });
+      }
+
+      const existingUsername = await storage.getUserByUsername(username);
+      if (existingUsername) {
+        return res.status(400).json({ error: "Username already taken" });
+      }
+
+      const user = await storage.createUser({
+        username,
+        email,
+        password,
+        displayName: displayName || username,
+      });
+
+      return res.json({ user: { ...user, password: undefined } });
+    } catch (error) {
+      console.error("Signup error:", error);
+      return res.status(500).json({ error: "Failed to create account" });
+    }
+  });
+
+  app.post("/api/auth/login", async (req, res) => {
+    try {
+      const { email, password } = req.body;
+
+      if (!email || !password) {
+        return res.status(400).json({ error: "Email and password are required" });
+      }
+
+      const user = await storage.getUserByEmail(email);
+      if (!user || user.password !== password) {
+        return res.status(401).json({ error: "Invalid email or password" });
+      }
+
+      return res.json({ user: { ...user, password: undefined } });
+    } catch (error) {
+      console.error("Login error:", error);
+      return res.status(500).json({ error: "Failed to login" });
+    }
+  });
+
+  app.get("/api/users/search", async (req, res) => {
+    try {
+      const { q } = req.query;
+      if (!q || typeof q !== "string") {
+        return res.json({ users: [] });
+      }
+
+      const users = await storage.searchUsers(q);
+      return res.json({ users: users.map(u => ({ ...u, password: undefined })) });
+    } catch (error) {
+      console.error("User search error:", error);
+      return res.status(500).json({ error: "Failed to search users" });
+    }
+  });
+
+  app.get("/api/users/:id", async (req, res) => {
+    try {
+      const user = await storage.getUser(req.params.id);
+      if (!user) {
+        return res.status(404).json({ error: "User not found" });
+      }
+
+      const stats = await storage.getUserStats(user.id);
+      const followCounts = await storage.getFollowCounts(user.id);
+
+      return res.json({ 
+        user: { ...user, password: undefined },
+        stats,
+        followCounts,
+      });
+    } catch (error) {
+      console.error("Get user error:", error);
+      return res.status(500).json({ error: "Failed to get user" });
+    }
+  });
+
+  app.patch("/api/users/:id", async (req, res) => {
+    try {
+      const { displayName, bio, location, avatarUrl } = req.body;
+      const user = await storage.updateUser(req.params.id, {
+        displayName,
+        bio,
+        location,
+        avatarUrl,
+      });
+
+      if (!user) {
+        return res.status(404).json({ error: "User not found" });
+      }
+
+      return res.json({ user: { ...user, password: undefined } });
+    } catch (error) {
+      console.error("Update user error:", error);
+      return res.status(500).json({ error: "Failed to update user" });
+    }
+  });
+
+  app.post("/api/reviews", async (req, res) => {
+    try {
+      const review = await storage.createReview(req.body);
+      return res.json({ review });
+    } catch (error) {
+      console.error("Create review error:", error);
+      return res.status(500).json({ error: "Failed to create review" });
+    }
+  });
+
+  app.get("/api/reviews", async (req, res) => {
+    try {
+      const { userId, venueId, limit = "50" } = req.query;
+
+      let reviews;
+      if (userId && typeof userId === "string") {
+        reviews = await storage.getReviewsByUser(userId);
+      } else if (venueId && typeof venueId === "string") {
+        reviews = await storage.getReviewsByVenue(venueId);
+      } else {
+        reviews = await storage.getAllReviews(parseInt(limit as string, 10));
+      }
+
+      const reviewsWithUsers = await Promise.all(
+        reviews.map(async (review) => {
+          const user = await storage.getUser(review.userId);
+          return {
+            ...review,
+            user: user ? { ...user, password: undefined } : null,
+          };
+        })
+      );
+
+      return res.json({ reviews: reviewsWithUsers });
+    } catch (error) {
+      console.error("Get reviews error:", error);
+      return res.status(500).json({ error: "Failed to get reviews" });
+    }
+  });
+
+  app.delete("/api/reviews/:id", async (req, res) => {
+    try {
+      await storage.deleteReview(req.params.id);
+      return res.json({ success: true });
+    } catch (error) {
+      console.error("Delete review error:", error);
+      return res.status(500).json({ error: "Failed to delete review" });
+    }
+  });
+
+  app.get("/api/venues", async (req, res) => {
+    try {
+      const { city } = req.query;
+      if (!city || typeof city !== "string") {
+        return res.json({ venues: [] });
+      }
+
+      const venues = await storage.getVenuesByCity(city);
+      
+      const venuesWithRatings = await Promise.all(
+        venues.map(async (venue) => {
+          const ratingData = await storage.getVenueAverageRating(venue.id);
+          return {
+            ...venue,
+            avgRating: ratingData?.avgRating || null,
+            reviewCount: ratingData?.reviewCount || 0,
+          };
+        })
+      );
+
+      return res.json({ venues: venuesWithRatings });
+    } catch (error) {
+      console.error("Get venues error:", error);
+      return res.status(500).json({ error: "Failed to get venues" });
+    }
+  });
+
+  app.get("/api/venues/:id", async (req, res) => {
+    try {
+      const venue = await storage.getVenue(req.params.id);
+      if (!venue) {
+        return res.status(404).json({ error: "Venue not found" });
+      }
+
+      const ratingData = await storage.getVenueAverageRating(venue.id);
+      const reviews = await storage.getReviewsByVenue(venue.id);
+
+      const reviewsWithUsers = await Promise.all(
+        reviews.map(async (review) => {
+          const user = await storage.getUser(review.userId);
+          return {
+            ...review,
+            user: user ? { ...user, password: undefined } : null,
+          };
+        })
+      );
+
+      return res.json({
+        venue: {
+          ...venue,
+          avgRating: ratingData?.avgRating || null,
+          reviewCount: ratingData?.reviewCount || 0,
+        },
+        reviews: reviewsWithUsers,
+      });
+    } catch (error) {
+      console.error("Get venue error:", error);
+      return res.status(500).json({ error: "Failed to get venue" });
+    }
+  });
+
+  app.post("/api/venues", async (req, res) => {
+    try {
+      const venue = await storage.getOrCreateVenue(req.body);
+      return res.json({ venue });
+    } catch (error) {
+      console.error("Create venue error:", error);
+      return res.status(500).json({ error: "Failed to create venue" });
+    }
+  });
+
+  app.post("/api/follow/:userId", async (req, res) => {
+    try {
+      const { followerId } = req.body;
+      const { userId } = req.params;
+
+      if (!followerId) {
+        return res.status(400).json({ error: "Follower ID is required" });
+      }
+
+      await storage.followUser(followerId, userId);
+      return res.json({ success: true });
+    } catch (error) {
+      console.error("Follow error:", error);
+      return res.status(500).json({ error: "Failed to follow user" });
+    }
+  });
+
+  app.delete("/api/follow/:userId", async (req, res) => {
+    try {
+      const { followerId } = req.body;
+      const { userId } = req.params;
+
+      if (!followerId) {
+        return res.status(400).json({ error: "Follower ID is required" });
+      }
+
+      await storage.unfollowUser(followerId, userId);
+      return res.json({ success: true });
+    } catch (error) {
+      console.error("Unfollow error:", error);
+      return res.status(500).json({ error: "Failed to unfollow user" });
+    }
+  });
+
+  app.get("/api/users/:id/followers", async (req, res) => {
+    try {
+      const followers = await storage.getFollowers(req.params.id);
+      return res.json({ users: followers.map(u => ({ ...u, password: undefined })) });
+    } catch (error) {
+      console.error("Get followers error:", error);
+      return res.status(500).json({ error: "Failed to get followers" });
+    }
+  });
+
+  app.get("/api/users/:id/following", async (req, res) => {
+    try {
+      const following = await storage.getFollowing(req.params.id);
+      return res.json({ users: following.map(u => ({ ...u, password: undefined })) });
+    } catch (error) {
+      console.error("Get following error:", error);
+      return res.status(500).json({ error: "Failed to get following" });
+    }
+  });
+
+  app.get("/api/users/:id/is-following/:targetId", async (req, res) => {
+    try {
+      const isFollowing = await storage.isFollowing(req.params.id, req.params.targetId);
+      return res.json({ isFollowing });
+    } catch (error) {
+      console.error("Is following error:", error);
+      return res.status(500).json({ error: "Failed to check following status" });
+    }
+  });
+
+  app.post("/api/reviews/:id/like", async (req, res) => {
+    try {
+      const { userId } = req.body;
+      if (!userId) {
+        return res.status(400).json({ error: "User ID is required" });
+      }
+
+      await storage.likeReview(userId, req.params.id);
+      return res.json({ success: true });
+    } catch (error) {
+      console.error("Like error:", error);
+      return res.status(500).json({ error: "Failed to like review" });
+    }
+  });
+
+  app.delete("/api/reviews/:id/like", async (req, res) => {
+    try {
+      const { userId } = req.body;
+      if (!userId) {
+        return res.status(400).json({ error: "User ID is required" });
+      }
+
+      await storage.unlikeReview(userId, req.params.id);
+      return res.json({ success: true });
+    } catch (error) {
+      console.error("Unlike error:", error);
+      return res.status(500).json({ error: "Failed to unlike review" });
     }
   });
 

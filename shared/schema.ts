@@ -1,5 +1,5 @@
-import { sql } from "drizzle-orm";
-import { pgTable, text, varchar } from "drizzle-orm/pg-core";
+import { sql, relations } from "drizzle-orm";
+import { pgTable, text, varchar, integer, timestamp, real, jsonb, primaryKey } from "drizzle-orm/pg-core";
 import { createInsertSchema } from "drizzle-zod";
 import { z } from "zod";
 
@@ -8,13 +8,113 @@ export const users = pgTable("users", {
     .primaryKey()
     .default(sql`gen_random_uuid()`),
   username: text("username").notNull().unique(),
+  email: text("email").notNull().unique(),
   password: text("password").notNull(),
+  displayName: text("display_name"),
+  bio: text("bio"),
+  location: text("location"),
+  avatarUrl: text("avatar_url"),
+  createdAt: timestamp("created_at").defaultNow().notNull(),
 });
+
+export const usersRelations = relations(users, ({ many }) => ({
+  reviews: many(reviews),
+  followers: many(followers, { relationName: "following" }),
+  following: many(followers, { relationName: "followers" }),
+}));
+
+export const reviews = pgTable("reviews", {
+  id: varchar("id")
+    .primaryKey()
+    .default(sql`gen_random_uuid()`),
+  userId: varchar("user_id").notNull().references(() => users.id, { onDelete: "cascade" }),
+  artistName: text("artist_name").notNull(),
+  venueName: text("venue_name").notNull(),
+  venueId: text("venue_id"),
+  concertDate: text("concert_date").notNull(),
+  city: text("city"),
+  rating: real("rating").notNull(),
+  ratings: jsonb("ratings").$type<{
+    overall: number;
+    performance: number;
+    soundQuality: number;
+    venue: number;
+    valueForMoney: number;
+  }>(),
+  content: text("content"),
+  photos: jsonb("photos").$type<string[]>().default([]),
+  setlistId: text("setlist_id"),
+  ticketmasterEventId: text("ticketmaster_event_id"),
+  likesCount: integer("likes_count").default(0).notNull(),
+  createdAt: timestamp("created_at").defaultNow().notNull(),
+});
+
+export const reviewsRelations = relations(reviews, ({ one }) => ({
+  user: one(users, {
+    fields: [reviews.userId],
+    references: [users.id],
+  }),
+}));
+
+export const venues = pgTable("venues", {
+  id: varchar("id").primaryKey(),
+  name: text("name").notNull(),
+  address: text("address"),
+  city: text("city"),
+  state: text("state"),
+  country: text("country"),
+  postalCode: text("postal_code"),
+  latitude: real("latitude"),
+  longitude: real("longitude"),
+  capacity: integer("capacity"),
+  imageUrl: text("image_url"),
+  ticketmasterUrl: text("ticketmaster_url"),
+  updatedAt: timestamp("updated_at").defaultNow().notNull(),
+});
+
+export const followers = pgTable("followers", {
+  followerId: varchar("follower_id").notNull().references(() => users.id, { onDelete: "cascade" }),
+  followingId: varchar("following_id").notNull().references(() => users.id, { onDelete: "cascade" }),
+  createdAt: timestamp("created_at").defaultNow().notNull(),
+}, (table) => ({
+  pk: primaryKey({ columns: [table.followerId, table.followingId] }),
+}));
+
+export const followersRelations = relations(followers, ({ one }) => ({
+  follower: one(users, {
+    fields: [followers.followerId],
+    references: [users.id],
+    relationName: "followers",
+  }),
+  following: one(users, {
+    fields: [followers.followingId],
+    references: [users.id],
+    relationName: "following",
+  }),
+}));
+
+export const likes = pgTable("likes", {
+  userId: varchar("user_id").notNull().references(() => users.id, { onDelete: "cascade" }),
+  reviewId: varchar("review_id").notNull().references(() => reviews.id, { onDelete: "cascade" }),
+  createdAt: timestamp("created_at").defaultNow().notNull(),
+}, (table) => ({
+  pk: primaryKey({ columns: [table.userId, table.reviewId] }),
+}));
 
 export const insertUserSchema = createInsertSchema(users).pick({
   username: true,
+  email: true,
   password: true,
+  displayName: true,
+});
+
+export const insertReviewSchema = createInsertSchema(reviews).omit({
+  id: true,
+  createdAt: true,
 });
 
 export type InsertUser = z.infer<typeof insertUserSchema>;
 export type User = typeof users.$inferSelect;
+export type Review = typeof reviews.$inferSelect;
+export type Venue = typeof venues.$inferSelect;
+export type InsertReview = z.infer<typeof insertReviewSchema>;
