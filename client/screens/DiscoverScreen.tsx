@@ -4,8 +4,10 @@ import {
   FlatList,
   StyleSheet,
   TextInput,
-  ActivityIndicator,
   RefreshControl,
+  Text,
+  Pressable,
+  Image,
 } from "react-native";
 import { useNavigation } from "@react-navigation/native";
 import { useHeaderHeight } from "@react-navigation/elements";
@@ -19,10 +21,23 @@ import { SegmentedControl } from "@/components/SegmentedControl";
 import { EmptyState } from "@/components/EmptyState";
 import { SkeletonLoader } from "@/components/SkeletonLoader";
 import { getApiUrl } from "@/lib/query-client";
-import { Colors, Spacing, BorderRadius } from "@/constants/theme";
+import { Colors, Spacing, BorderRadius, Typography } from "@/constants/theme";
 import type { ConcertEvent } from "@/types";
 import type { NativeStackNavigationProp } from "@react-navigation/native-stack";
 import type { RootStackParamList } from "@/navigation/RootStackNavigator";
+
+interface UpcomingEvent {
+  id: string;
+  artistName: string;
+  venueName: string;
+  date: string;
+  time?: string;
+  city: string;
+  imageUrl?: string;
+  priceRange?: string;
+  ticketUrl?: string;
+  isUpcoming: boolean;
+}
 
 export default function DiscoverScreen() {
   const navigation = useNavigation<NativeStackNavigationProp<RootStackParamList>>();
@@ -32,14 +47,40 @@ export default function DiscoverScreen() {
 
   const [searchType, setSearchType] = useState(0);
   const [searchQuery, setSearchQuery] = useState("");
-  const [concerts, setConcerts] = useState<ConcertEvent[]>([]);
+  const [upcomingEvents, setUpcomingEvents] = useState<UpcomingEvent[]>([]);
+  const [pastConcerts, setPastConcerts] = useState<ConcertEvent[]>([]);
   const [isLoading, setIsLoading] = useState(false);
   const [isRefreshing, setIsRefreshing] = useState(false);
   const [hasSearched, setHasSearched] = useState(false);
 
-  const searchConcerts = useCallback(async (query: string) => {
+  const fetchUpcomingEvents = useCallback(async (keyword?: string) => {
+    setIsLoading(true);
+    try {
+      const url = new URL("/api/ticketmaster/events", getApiUrl());
+      if (keyword?.trim()) {
+        url.searchParams.set("keyword", keyword);
+      }
+      
+      const response = await fetch(url.toString());
+      const data = await response.json();
+      
+      if (data.events) {
+        setUpcomingEvents(data.events);
+      } else {
+        setUpcomingEvents([]);
+      }
+    } catch (error) {
+      console.error("Failed to fetch upcoming events:", error);
+      setUpcomingEvents([]);
+    } finally {
+      setIsLoading(false);
+      setIsRefreshing(false);
+    }
+  }, []);
+
+  const searchPastConcerts = useCallback(async (query: string) => {
     if (!query.trim()) {
-      setConcerts([]);
+      setPastConcerts([]);
       setHasSearched(false);
       return;
     }
@@ -55,27 +96,52 @@ export default function DiscoverScreen() {
       const data = await response.json();
       
       if (data.setlists) {
-        setConcerts(data.setlists);
+        setPastConcerts(data.setlists);
       } else {
-        setConcerts([]);
+        setPastConcerts([]);
       }
     } catch (error) {
       console.error("Failed to search concerts:", error);
-      setConcerts([]);
+      setPastConcerts([]);
     } finally {
       setIsLoading(false);
       setIsRefreshing(false);
     }
   }, []);
 
+  useEffect(() => {
+    if (searchType === 0) {
+      fetchUpcomingEvents();
+    }
+  }, [searchType]);
+
   const handleSearch = () => {
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
-    searchConcerts(searchQuery);
+    if (searchType === 0) {
+      fetchUpcomingEvents(searchQuery);
+    } else {
+      searchPastConcerts(searchQuery);
+    }
   };
 
   const handleRefresh = () => {
     setIsRefreshing(true);
-    searchConcerts(searchQuery);
+    if (searchType === 0) {
+      fetchUpcomingEvents(searchQuery);
+    } else {
+      searchPastConcerts(searchQuery);
+    }
+  };
+
+  const handleSegmentChange = (index: number) => {
+    setSearchType(index);
+    setSearchQuery("");
+    setHasSearched(false);
+    if (index === 0) {
+      fetchUpcomingEvents();
+    } else {
+      setPastConcerts([]);
+    }
   };
 
   const handleConcertPress = (concert: ConcertEvent) => {
@@ -83,7 +149,65 @@ export default function DiscoverScreen() {
     navigation.navigate("CreateReview", { concert });
   };
 
-  const renderItem = ({ item, index }: { item: ConcertEvent; index: number }) => (
+  const formatEventDate = (dateString: string, timeString?: string) => {
+    const date = new Date(dateString);
+    const options: Intl.DateTimeFormatOptions = { 
+      weekday: 'short', 
+      month: 'short', 
+      day: 'numeric' 
+    };
+    let formatted = date.toLocaleDateString('en-US', options);
+    if (timeString) {
+      const [hours, minutes] = timeString.split(':');
+      const hour = parseInt(hours, 10);
+      const ampm = hour >= 12 ? 'PM' : 'AM';
+      const hour12 = hour % 12 || 12;
+      formatted += ` at ${hour12}:${minutes} ${ampm}`;
+    }
+    return formatted;
+  };
+
+  const renderUpcomingItem = ({ item, index }: { item: UpcomingEvent; index: number }) => (
+    <Animated.View entering={FadeInDown.delay(index * 30).springify()}>
+      <Pressable 
+        style={styles.upcomingCard}
+        onPress={() => {
+          Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+          const concert: ConcertEvent = {
+            id: item.id,
+            artistName: item.artistName,
+            venueName: item.venueName,
+            date: item.date,
+            city: item.city,
+          };
+          navigation.navigate("CreateReview", { concert });
+        }}
+        testID={`upcoming-event-${index}`}
+      >
+        {item.imageUrl ? (
+          <Image source={{ uri: item.imageUrl }} style={styles.eventImage} />
+        ) : (
+          <View style={[styles.eventImage, styles.placeholderImage]}>
+            <Feather name="music" size={32} color={Colors.dark.textSecondary} />
+          </View>
+        )}
+        <View style={styles.eventInfo}>
+          <Text style={styles.artistName} numberOfLines={1}>{item.artistName}</Text>
+          <Text style={styles.eventDate}>{formatEventDate(item.date, item.time)}</Text>
+          <Text style={styles.venueName} numberOfLines={1}>{item.venueName}</Text>
+          <Text style={styles.cityName} numberOfLines={1}>{item.city}</Text>
+          {item.priceRange ? (
+            <Text style={styles.priceRange}>{item.priceRange}</Text>
+          ) : null}
+        </View>
+        <View style={styles.chevronContainer}>
+          <Feather name="chevron-right" size={20} color={Colors.dark.textSecondary} />
+        </View>
+      </Pressable>
+    </Animated.View>
+  );
+
+  const renderPastItem = ({ item, index }: { item: ConcertEvent; index: number }) => (
     <Animated.View entering={FadeInDown.delay(index * 30).springify()}>
       <ConcertEventCard
         concert={item}
@@ -93,11 +217,22 @@ export default function DiscoverScreen() {
   );
 
   const renderEmptyState = () => {
+    if (searchType === 0) {
+      if (isLoading) return null;
+      return (
+        <EmptyState
+          image={require("../../assets/images/empty-search.png")}
+          title="No upcoming events"
+          message="Check back later for new concerts"
+        />
+      );
+    }
+    
     if (!hasSearched) {
       return (
         <EmptyState
           image={require("../../assets/images/empty-search.png")}
-          title="Search for concerts"
+          title="Search past concerts"
           message="Enter an artist name to find past concerts and setlists"
         />
       );
@@ -113,7 +248,12 @@ export default function DiscoverScreen() {
 
   return (
     <View style={[styles.container, { backgroundColor: Colors.dark.backgroundRoot }]}>
-      <View style={[styles.searchContainer, { top: headerHeight + Spacing.sm }]}>
+      <View style={[styles.controlsContainer, { top: headerHeight + Spacing.sm }]}>
+        <SegmentedControl
+          values={["Upcoming", "Past"]}
+          selectedIndex={searchType}
+          onValueChange={handleSegmentChange}
+        />
         <View style={styles.searchBar}>
           <Feather
             name="search"
@@ -123,7 +263,7 @@ export default function DiscoverScreen() {
           />
           <TextInput
             style={styles.searchInput}
-            placeholder="Search by artist name..."
+            placeholder={searchType === 0 ? "Search upcoming events..." : "Search by artist name..."}
             placeholderTextColor={Colors.dark.textSecondary}
             value={searchQuery}
             onChangeText={setSearchQuery}
@@ -141,20 +281,20 @@ export default function DiscoverScreen() {
           style={[
             styles.skeletonContainer,
             {
-              paddingTop: headerHeight + Spacing["5xl"] + 20,
+              paddingTop: headerHeight + Spacing["5xl"] + 80,
               paddingBottom: tabBarHeight + Spacing.xl,
             },
           ]}
         >
           <SkeletonLoader type="concert" count={5} />
         </View>
-      ) : (
+      ) : searchType === 0 ? (
         <FlatList
-          data={concerts}
-          renderItem={renderItem}
+          data={upcomingEvents}
+          renderItem={renderUpcomingItem}
           keyExtractor={(item) => item.id}
           contentContainerStyle={{
-            paddingTop: headerHeight + Spacing["5xl"] + 20,
+            paddingTop: headerHeight + Spacing["5xl"] + 80,
             paddingBottom: tabBarHeight + Spacing.xl,
             paddingHorizontal: Spacing.lg,
             flexGrow: 1,
@@ -166,11 +306,35 @@ export default function DiscoverScreen() {
               refreshing={isRefreshing}
               onRefresh={handleRefresh}
               tintColor={Colors.dark.primary}
-              progressViewOffset={headerHeight + 80}
+              progressViewOffset={headerHeight + 120}
             />
           }
           ListEmptyComponent={renderEmptyState}
-          testID="discover-list"
+          testID="discover-upcoming-list"
+        />
+      ) : (
+        <FlatList
+          data={pastConcerts}
+          renderItem={renderPastItem}
+          keyExtractor={(item) => item.id}
+          contentContainerStyle={{
+            paddingTop: headerHeight + Spacing["5xl"] + 80,
+            paddingBottom: tabBarHeight + Spacing.xl,
+            paddingHorizontal: Spacing.lg,
+            flexGrow: 1,
+          }}
+          scrollIndicatorInsets={{ bottom: insets.bottom }}
+          showsVerticalScrollIndicator={false}
+          refreshControl={
+            <RefreshControl
+              refreshing={isRefreshing}
+              onRefresh={handleRefresh}
+              tintColor={Colors.dark.primary}
+              progressViewOffset={headerHeight + 120}
+            />
+          }
+          ListEmptyComponent={renderEmptyState}
+          testID="discover-past-list"
         />
       )}
     </View>
@@ -181,11 +345,12 @@ const styles = StyleSheet.create({
   container: {
     flex: 1,
   },
-  searchContainer: {
+  controlsContainer: {
     position: "absolute",
     left: Spacing.lg,
     right: Spacing.lg,
     zIndex: 10,
+    gap: Spacing.sm,
   },
   searchBar: {
     flexDirection: "row",
@@ -209,5 +374,53 @@ const styles = StyleSheet.create({
   skeletonContainer: {
     flex: 1,
     paddingHorizontal: Spacing.lg,
+  },
+  upcomingCard: {
+    flexDirection: "row",
+    alignItems: "center",
+    backgroundColor: Colors.dark.backgroundSecondary,
+    borderRadius: BorderRadius.md,
+    marginBottom: Spacing.md,
+    overflow: "hidden",
+  },
+  eventImage: {
+    width: 100,
+    height: 100,
+    backgroundColor: Colors.dark.backgroundTertiary,
+  },
+  placeholderImage: {
+    justifyContent: "center",
+    alignItems: "center",
+  },
+  eventInfo: {
+    flex: 1,
+    padding: Spacing.md,
+    gap: 2,
+  },
+  artistName: {
+    fontSize: Typography.sizes.lg,
+    fontWeight: Typography.weights.semibold,
+    color: Colors.dark.text,
+  },
+  eventDate: {
+    fontSize: Typography.sizes.sm,
+    color: Colors.dark.primary,
+    fontWeight: Typography.weights.medium,
+  },
+  venueName: {
+    fontSize: Typography.sizes.sm,
+    color: Colors.dark.textSecondary,
+  },
+  cityName: {
+    fontSize: Typography.sizes.xs,
+    color: Colors.dark.textTertiary,
+  },
+  priceRange: {
+    fontSize: Typography.sizes.sm,
+    color: Colors.dark.textSecondary,
+    marginTop: Spacing.xs,
+  },
+  chevronContainer: {
+    paddingRight: Spacing.md,
   },
 });

@@ -4,6 +4,94 @@ import { createServer, type Server } from "node:http";
 const SETLIST_FM_API_KEY = process.env.SETLIST_FM_API_KEY;
 const SETLIST_FM_BASE_URL = "https://api.setlist.fm/rest/1.0";
 
+const TICKETMASTER_API_KEY = process.env.TICKETMASTER_API_KEY;
+const TICKETMASTER_BASE_URL = "https://app.ticketmaster.com/discovery/v2";
+
+interface TicketmasterEvent {
+  id: string;
+  name: string;
+  dates: {
+    start: {
+      localDate: string;
+      localTime?: string;
+    };
+  };
+  _embedded?: {
+    venues?: Array<{
+      name: string;
+      city?: {
+        name: string;
+      };
+      state?: {
+        name: string;
+      };
+      country?: {
+        name: string;
+      };
+    }>;
+    attractions?: Array<{
+      name: string;
+      id: string;
+    }>;
+  };
+  images?: Array<{
+    url: string;
+    width: number;
+    height: number;
+    ratio?: string;
+  }>;
+  priceRanges?: Array<{
+    min: number;
+    max: number;
+    currency: string;
+  }>;
+  url?: string;
+}
+
+interface TicketmasterSearchResponse {
+  _embedded?: {
+    events: TicketmasterEvent[];
+  };
+  page: {
+    size: number;
+    totalElements: number;
+    totalPages: number;
+    number: number;
+  };
+}
+
+function transformTicketmasterEvent(event: TicketmasterEvent) {
+  const venue = event._embedded?.venues?.[0];
+  const attraction = event._embedded?.attractions?.[0];
+  const image = event.images?.find(img => img.ratio === "16_9" && img.width > 500) 
+    || event.images?.[0];
+  
+  let city = "";
+  if (venue?.city?.name) {
+    city = venue.city.name;
+    if (venue.state?.name) {
+      city += `, ${venue.state.name}`;
+    } else if (venue.country?.name) {
+      city += `, ${venue.country.name}`;
+    }
+  }
+
+  return {
+    id: event.id,
+    artistName: attraction?.name || event.name,
+    venueName: venue?.name || "Venue TBA",
+    date: event.dates.start.localDate,
+    time: event.dates.start.localTime,
+    city,
+    imageUrl: image?.url,
+    priceRange: event.priceRanges?.[0] 
+      ? `$${event.priceRanges[0].min} - $${event.priceRanges[0].max}`
+      : undefined,
+    ticketUrl: event.url,
+    isUpcoming: true,
+  };
+}
+
 interface SetlistFmSetlist {
   id: string;
   eventDate: string;
@@ -194,6 +282,85 @@ export async function registerRoutes(app: Express): Promise<Server> {
     } catch (error) {
       console.error("Artist search error:", error);
       return res.status(500).json({ error: "Failed to search artists" });
+    }
+  });
+
+  app.get("/api/ticketmaster/events", async (req, res) => {
+    const { keyword, city, page = "0", size = "20" } = req.query;
+
+    if (!TICKETMASTER_API_KEY) {
+      console.error("TICKETMASTER_API_KEY not configured");
+      return res.status(500).json({ error: "Ticketmaster API not configured" });
+    }
+
+    try {
+      const url = new URL(`${TICKETMASTER_BASE_URL}/events.json`);
+      url.searchParams.set("apikey", TICKETMASTER_API_KEY);
+      url.searchParams.set("classificationName", "music");
+      url.searchParams.set("size", String(size));
+      url.searchParams.set("page", String(page));
+      url.searchParams.set("sort", "date,asc");
+      
+      if (keyword && typeof keyword === "string") {
+        url.searchParams.set("keyword", keyword);
+      }
+      
+      if (city && typeof city === "string") {
+        url.searchParams.set("city", city);
+      }
+
+      const response = await fetch(url.toString());
+
+      if (!response.ok) {
+        const errorText = await response.text();
+        console.error("Ticketmaster API error:", response.status, errorText);
+        throw new Error(`Ticketmaster API error: ${response.status}`);
+      }
+
+      const data: TicketmasterSearchResponse = await response.json();
+      const events = data._embedded?.events?.map(transformTicketmasterEvent) || [];
+
+      return res.json({
+        events,
+        page: {
+          size: data.page.size,
+          totalElements: data.page.totalElements,
+          totalPages: data.page.totalPages,
+          number: data.page.number,
+        },
+      });
+    } catch (error) {
+      console.error("Ticketmaster search error:", error);
+      return res.status(500).json({ error: "Failed to search upcoming events" });
+    }
+  });
+
+  app.get("/api/ticketmaster/featured", async (req, res) => {
+    if (!TICKETMASTER_API_KEY) {
+      console.error("TICKETMASTER_API_KEY not configured");
+      return res.status(500).json({ error: "Ticketmaster API not configured" });
+    }
+
+    try {
+      const url = new URL(`${TICKETMASTER_BASE_URL}/events.json`);
+      url.searchParams.set("apikey", TICKETMASTER_API_KEY);
+      url.searchParams.set("classificationName", "music");
+      url.searchParams.set("size", "10");
+      url.searchParams.set("sort", "relevance,desc");
+
+      const response = await fetch(url.toString());
+
+      if (!response.ok) {
+        throw new Error(`Ticketmaster API error: ${response.status}`);
+      }
+
+      const data: TicketmasterSearchResponse = await response.json();
+      const events = data._embedded?.events?.map(transformTicketmasterEvent) || [];
+
+      return res.json({ events });
+    } catch (error) {
+      console.error("Ticketmaster featured error:", error);
+      return res.status(500).json({ error: "Failed to get featured events" });
     }
   });
 
