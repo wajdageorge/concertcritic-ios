@@ -110,11 +110,13 @@ export default function ProfileScreen() {
     },
   ];
 
-  const loadUserData = useCallback(async () => {
+  const loadUserData = useCallback(async (shouldRefreshUser: boolean = false) => {
     if (!user?.id) return;
     
     try {
-      await refreshUser();
+      if (shouldRefreshUser) {
+        await refreshUser();
+      }
       
       const [userResponse, reviewsResponse] = await Promise.all([
         fetch(`${getApiUrl()}/api/users/${user.id}`),
@@ -160,22 +162,22 @@ export default function ProfileScreen() {
       setIsLoading(false);
       setIsRefreshing(false);
     }
-  }, [user, refreshUser]);
+  }, [user?.id, refreshUser]);
 
   useEffect(() => {
-    loadUserData();
-  }, [loadUserData]);
+    loadUserData(false);
+  }, []);
 
   useEffect(() => {
     const unsubscribe = navigation.addListener("focus", () => {
-      loadUserData();
+      loadUserData(true);
     });
     return unsubscribe;
-  }, [navigation, loadUserData]);
+  }, [navigation]);
 
   const handleRefresh = () => {
     setIsRefreshing(true);
-    loadUserData();
+    loadUserData(true);
   };
 
   const handleEditProfile = () => {
