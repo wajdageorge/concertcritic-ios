@@ -10,7 +10,9 @@ import {
   Pressable,
   Alert,
   Platform,
+  Modal,
 } from "react-native";
+import DateTimePicker, { DateTimePickerEvent } from "@react-native-community/datetimepicker";
 import { useNavigation, useRoute, RouteProp } from "@react-navigation/native";
 import { useHeaderHeight } from "@react-navigation/elements";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
@@ -80,9 +82,20 @@ export default function CreateReviewScreen() {
   const [isSearching, setIsSearching] = useState(false);
   const [selectedYear, setSelectedYear] = useState<number | null>(null);
   const [showYearPicker, setShowYearPicker] = useState(false);
+  const [selectedDate, setSelectedDate] = useState<Date | undefined>(undefined);
+  const [showDatePicker, setShowDatePicker] = useState(false);
 
   const currentYear = new Date().getFullYear();
   const years = Array.from({ length: 30 }, (_, i) => currentYear - i);
+
+  const formatDisplayDate = (date: Date | undefined): string => {
+    if (!date) return "Any Date";
+    return date.toLocaleDateString("en-US", {
+      year: "numeric",
+      month: "short",
+      day: "numeric",
+    });
+  };
   const [ratings, setRatings] = useState<RatingBreakdown>({
     overall: 0,
     performance: 0,
@@ -418,72 +431,104 @@ export default function CreateReviewScreen() {
             <Pressable
               style={[
                 styles.yearFilterButton,
-                selectedYear ? styles.yearFilterButtonActive : null,
+                selectedDate ? styles.yearFilterButtonActive : null,
               ]}
-              onPress={() => setShowYearPicker(!showYearPicker)}
-              testID="button-year-filter"
+              onPress={() => {
+                Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+                setShowDatePicker(true);
+              }}
+              testID="button-date-filter"
             >
-              <Feather name="calendar" size={16} color={selectedYear ? Colors.dark.text : Colors.dark.textSecondary} />
-              <ThemedText style={[styles.yearFilterText, selectedYear ? styles.yearFilterTextActive : null]}>
-                {selectedYear ? String(selectedYear) : "Any Year"}
+              <Feather name="calendar" size={16} color={selectedDate ? Colors.dark.text : Colors.dark.textSecondary} />
+              <ThemedText style={[styles.yearFilterText, selectedDate ? styles.yearFilterTextActive : null]}>
+                {formatDisplayDate(selectedDate)}
               </ThemedText>
-              <Feather name="chevron-down" size={16} color={selectedYear ? Colors.dark.text : Colors.dark.textSecondary} />
             </Pressable>
-            {selectedYear !== null ? (
+            {selectedDate ? (
               <Pressable
                 style={styles.clearYearButton}
                 onPress={() => {
                   Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+                  setSelectedDate(undefined);
                   setSelectedYear(null);
-                  setShowYearPicker(false);
                   if (searchQuery.trim()) {
                     searchConcerts(searchQuery, null);
                   }
                 }}
                 hitSlop={{ top: 12, bottom: 12, left: 12, right: 12 }}
-                testID="button-clear-year"
+                testID="button-clear-date"
                 accessibilityRole="button"
-                accessibilityLabel="Clear year filter"
+                accessibilityLabel="Clear date filter"
               >
                 <Feather name="x" size={18} color={Colors.dark.text} />
               </Pressable>
             ) : null}
           </View>
-          {showYearPicker ? (
-            <ScrollView 
-              horizontal 
-              style={styles.yearPicker}
-              showsHorizontalScrollIndicator={false}
-              contentContainerStyle={styles.yearPickerContent}
+          {Platform.OS === "ios" && showDatePicker ? (
+            <Modal
+              transparent
+              animationType="slide"
+              visible={showDatePicker}
+              onRequestClose={() => setShowDatePicker(false)}
             >
-              {years.map((year) => (
-                <Pressable
-                  key={year}
-                  style={[
-                    styles.yearOption,
-                    selectedYear === year && styles.yearOptionActive,
-                  ]}
-                  onPress={() => {
-                    setSelectedYear(year);
-                    setShowYearPicker(false);
-                    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
-                    if (searchQuery.trim()) {
-                      searchConcerts(searchQuery, year);
-                    }
-                  }}
-                  testID={`year-option-${year}`}
-                >
-                  <ThemedText
-                    style={[
-                      styles.yearOptionText,
-                      selectedYear === year && styles.yearOptionTextActive,
-                    ]}
-                  >
-                    {year}
-                  </ThemedText>
-                </Pressable>
-              ))}
-            </ScrollView>
+              <View style={styles.datePickerModal}>
+                <View style={styles.datePickerContent}>
+                  <View style={styles.datePickerHeader}>
+                    <Pressable onPress={() => setShowDatePicker(false)}>
+                      <ThemedText style={styles.datePickerCancel}>Cancel</ThemedText>
+                    </Pressable>
+                    <ThemedText style={styles.datePickerTitle}>Select Date</ThemedText>
+                    <Pressable 
+                      onPress={() => {
+                        setShowDatePicker(false);
+                        if (selectedDate && searchQuery.trim()) {
+                          const year = selectedDate.getFullYear();
+                          setSelectedYear(year);
+                          searchConcerts(searchQuery, year);
+                        }
+                      }}
+                    >
+                      <ThemedText style={styles.datePickerDone}>Done</ThemedText>
+                    </Pressable>
+                  </View>
+                  <DateTimePicker
+                    value={selectedDate || new Date()}
+                    mode="date"
+                    display="spinner"
+                    onChange={(event: DateTimePickerEvent, date?: Date) => {
+                      if (date) {
+                        setSelectedDate(date);
+                        setSelectedYear(date.getFullYear());
+                      }
+                    }}
+                    maximumDate={new Date()}
+                    themeVariant="dark"
+                    textColor={Colors.dark.text}
+                    testID="picker-concert-date"
+                  />
+                </View>
+              </View>
+            </Modal>
+          ) : null}
+          {Platform.OS === "android" && showDatePicker ? (
+            <DateTimePicker
+              value={selectedDate || new Date()}
+              mode="date"
+              display="default"
+              onChange={(event: DateTimePickerEvent, date?: Date) => {
+                setShowDatePicker(false);
+                if (event.type === "set" && date) {
+                  setSelectedDate(date);
+                  const year = date.getFullYear();
+                  setSelectedYear(year);
+                  if (searchQuery.trim()) {
+                    searchConcerts(searchQuery, year);
+                  }
+                }
+              }}
+              maximumDate={new Date()}
+              testID="picker-concert-date-android"
+            />
           ) : null}
         </View>
 
@@ -499,7 +544,7 @@ export default function CreateReviewScreen() {
           )}
           keyExtractor={(item) => item.id}
           contentContainerStyle={{
-            paddingTop: headerHeight + Spacing["4xl"] + (showYearPicker ? 140 : 80),
+            paddingTop: headerHeight + Spacing["4xl"] + 80,
             paddingBottom: insets.bottom + Spacing.xl,
             paddingHorizontal: Spacing.lg,
           }}
@@ -903,5 +948,38 @@ const styles = StyleSheet.create({
   yearOptionTextActive: {
     color: Colors.dark.backgroundRoot,
     fontWeight: "600",
+  },
+  datePickerModal: {
+    flex: 1,
+    justifyContent: "flex-end",
+    backgroundColor: "rgba(0, 0, 0, 0.5)",
+  },
+  datePickerContent: {
+    backgroundColor: Colors.dark.backgroundSecondary,
+    borderTopLeftRadius: BorderRadius.lg,
+    borderTopRightRadius: BorderRadius.lg,
+    paddingBottom: 34,
+  },
+  datePickerHeader: {
+    flexDirection: "row",
+    justifyContent: "space-between",
+    alignItems: "center",
+    padding: Spacing.md,
+    borderBottomWidth: 1,
+    borderBottomColor: Colors.dark.border,
+  },
+  datePickerTitle: {
+    fontSize: 16,
+    fontWeight: "600",
+    color: Colors.dark.text,
+  },
+  datePickerCancel: {
+    fontSize: 16,
+    color: Colors.dark.textSecondary,
+  },
+  datePickerDone: {
+    fontSize: 16,
+    fontWeight: "600",
+    color: Colors.dark.primary,
   },
 });
