@@ -184,7 +184,7 @@ function transformSetlist(setlist: SetlistFmSetlist) {
 
 export async function registerRoutes(app: Express): Promise<Server> {
   app.get("/api/setlist/search", async (req, res) => {
-    const { artistName, page = "1" } = req.query;
+    const { artistName, page = "1", year } = req.query;
 
     if (!artistName || typeof artistName !== "string") {
       return res.status(400).json({ error: "Artist name is required" });
@@ -200,6 +200,9 @@ export async function registerRoutes(app: Express): Promise<Server> {
       url.searchParams.set("artistName", artistName);
       url.searchParams.set("p", String(page));
       url.searchParams.set("sort", "eventDate");
+      if (year && typeof year === "string") {
+        url.searchParams.set("year", year);
+      }
 
       const response = await fetch(url.toString(), {
         headers: {

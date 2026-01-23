@@ -78,6 +78,11 @@ export default function CreateReviewScreen() {
   const [searchQuery, setSearchQuery] = useState("");
   const [searchResults, setSearchResults] = useState<ConcertEvent[]>([]);
   const [isSearching, setIsSearching] = useState(false);
+  const [selectedYear, setSelectedYear] = useState<number | null>(null);
+  const [showYearPicker, setShowYearPicker] = useState(false);
+
+  const currentYear = new Date().getFullYear();
+  const years = Array.from({ length: 30 }, (_, i) => currentYear - i);
   const [ratings, setRatings] = useState<RatingBreakdown>({
     overall: 0,
     performance: 0,
@@ -223,7 +228,7 @@ export default function CreateReviewScreen() {
     }
   }, [ratings.performance, ratings.soundQuality, ratings.venue, ratings.valueForMoney]);
 
-  const searchConcerts = async (query: string) => {
+  const searchConcerts = async (query: string, year?: number | null) => {
     if (!query.trim()) {
       setSearchResults([]);
       return;
@@ -233,6 +238,9 @@ export default function CreateReviewScreen() {
     try {
       const url = new URL("/api/setlist/search", getApiUrl());
       url.searchParams.set("artistName", query);
+      if (year) {
+        url.searchParams.set("year", String(year));
+      }
 
       const response = await fetch(url.toString());
       const data = await response.json();
@@ -240,20 +248,26 @@ export default function CreateReviewScreen() {
       if (data.setlists && data.setlists.length > 0) {
         setSearchResults(data.setlists);
       } else {
-        const filtered = MOCK_CONCERTS.filter(
+        let filtered = MOCK_CONCERTS.filter(
           (c) =>
             c.artistName.toLowerCase().includes(query.toLowerCase()) ||
             c.venueName.toLowerCase().includes(query.toLowerCase())
         );
+        if (year) {
+          filtered = filtered.filter(c => new Date(c.date).getFullYear() === year);
+        }
         setSearchResults(filtered);
       }
     } catch (error) {
       console.error("Search failed:", error);
-      const filtered = MOCK_CONCERTS.filter(
+      let filtered = MOCK_CONCERTS.filter(
         (c) =>
           c.artistName.toLowerCase().includes(searchQuery.toLowerCase()) ||
           c.venueName.toLowerCase().includes(searchQuery.toLowerCase())
       );
+      if (year) {
+        filtered = filtered.filter(c => new Date(c.date).getFullYear() === year);
+      }
       setSearchResults(filtered);
     } finally {
       setIsSearching(false);
@@ -390,7 +404,7 @@ export default function CreateReviewScreen() {
               value={searchQuery}
               onChangeText={(text) => {
                 setSearchQuery(text);
-                searchConcerts(text);
+                searchConcerts(text, selectedYear);
               }}
               autoCapitalize="none"
               autoCorrect={false}
@@ -400,6 +414,72 @@ export default function CreateReviewScreen() {
               <ActivityIndicator size="small" color={Colors.dark.primary} />
             ) : null}
           </View>
+          <View style={styles.filterRow}>
+            <Pressable
+              style={[
+                styles.yearFilterButton,
+                selectedYear ? styles.yearFilterButtonActive : null,
+              ]}
+              onPress={() => setShowYearPicker(!showYearPicker)}
+              testID="button-year-filter"
+            >
+              <Feather name="calendar" size={16} color={selectedYear ? Colors.dark.text : Colors.dark.textSecondary} />
+              <ThemedText style={[styles.yearFilterText, selectedYear ? styles.yearFilterTextActive : null]}>
+                {selectedYear ? String(selectedYear) : "Any Year"}
+              </ThemedText>
+              <Feather name="chevron-down" size={16} color={selectedYear ? Colors.dark.text : Colors.dark.textSecondary} />
+            </Pressable>
+            {selectedYear ? (
+              <Pressable
+                style={styles.clearYearButton}
+                onPress={() => {
+                  setSelectedYear(null);
+                  if (searchQuery.trim()) {
+                    searchConcerts(searchQuery, null);
+                  }
+                }}
+                testID="button-clear-year"
+              >
+                <Feather name="x" size={16} color={Colors.dark.textSecondary} />
+              </Pressable>
+            ) : null}
+          </View>
+          {showYearPicker ? (
+            <ScrollView 
+              horizontal 
+              style={styles.yearPicker}
+              showsHorizontalScrollIndicator={false}
+              contentContainerStyle={styles.yearPickerContent}
+            >
+              {years.map((year) => (
+                <Pressable
+                  key={year}
+                  style={[
+                    styles.yearOption,
+                    selectedYear === year && styles.yearOptionActive,
+                  ]}
+                  onPress={() => {
+                    setSelectedYear(year);
+                    setShowYearPicker(false);
+                    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+                    if (searchQuery.trim()) {
+                      searchConcerts(searchQuery, year);
+                    }
+                  }}
+                  testID={`year-option-${year}`}
+                >
+                  <ThemedText
+                    style={[
+                      styles.yearOptionText,
+                      selectedYear === year && styles.yearOptionTextActive,
+                    ]}
+                  >
+                    {year}
+                  </ThemedText>
+                </Pressable>
+              ))}
+            </ScrollView>
+          ) : null}
         </View>
 
         <FlatList
@@ -414,7 +494,7 @@ export default function CreateReviewScreen() {
           )}
           keyExtractor={(item) => item.id}
           contentContainerStyle={{
-            paddingTop: headerHeight + Spacing["4xl"] + 20,
+            paddingTop: headerHeight + Spacing["4xl"] + (showYearPicker ? 140 : 80),
             paddingBottom: insets.bottom + Spacing.xl,
             paddingHorizontal: Spacing.lg,
           }}
@@ -756,5 +836,64 @@ const styles = StyleSheet.create({
     alignItems: "center",
     justifyContent: "center",
     backgroundColor: Colors.dark.backgroundSecondary,
+  },
+  filterRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    marginTop: Spacing.sm,
+    gap: Spacing.sm,
+  },
+  yearFilterButton: {
+    flexDirection: "row",
+    alignItems: "center",
+    backgroundColor: Colors.dark.backgroundSecondary,
+    borderRadius: BorderRadius.sm,
+    paddingHorizontal: Spacing.md,
+    paddingVertical: Spacing.sm,
+    borderWidth: 1,
+    borderColor: Colors.dark.border,
+    gap: Spacing.xs,
+  },
+  yearFilterButtonActive: {
+    borderColor: Colors.dark.primary,
+    backgroundColor: "rgba(74, 195, 224, 0.1)",
+  },
+  yearFilterText: {
+    fontSize: 14,
+    color: Colors.dark.textSecondary,
+  },
+  yearFilterTextActive: {
+    color: Colors.dark.text,
+  },
+  clearYearButton: {
+    padding: Spacing.xs,
+  },
+  yearPicker: {
+    marginTop: Spacing.sm,
+    maxHeight: 44,
+  },
+  yearPickerContent: {
+    paddingRight: Spacing.md,
+    gap: Spacing.xs,
+  },
+  yearOption: {
+    paddingHorizontal: Spacing.md,
+    paddingVertical: Spacing.sm,
+    backgroundColor: Colors.dark.backgroundSecondary,
+    borderRadius: BorderRadius.sm,
+    borderWidth: 1,
+    borderColor: Colors.dark.border,
+  },
+  yearOptionActive: {
+    backgroundColor: Colors.dark.primary,
+    borderColor: Colors.dark.primary,
+  },
+  yearOptionText: {
+    fontSize: 14,
+    color: Colors.dark.textSecondary,
+  },
+  yearOptionTextActive: {
+    color: Colors.dark.backgroundRoot,
+    fontWeight: "600",
   },
 });

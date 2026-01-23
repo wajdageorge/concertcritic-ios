@@ -62,12 +62,18 @@ export default function VenuesScreen() {
     try {
       const url = new URL("/api/ticketmaster/venues", getApiUrl());
       url.searchParams.set("city", city);
+      url.searchParams.set("size", "50");
       
       const response = await fetch(url.toString());
       const data = await response.json();
       
       if (data.venues) {
-        setVenues(data.venues);
+        const searchCity = city.toLowerCase().trim();
+        const filteredVenues = data.venues.filter((venue: TicketmasterVenue) => {
+          const venueCity = venue.city?.toLowerCase().trim() || "";
+          return venueCity.includes(searchCity) || searchCity.includes(venueCity);
+        });
+        setVenues(filteredVenues);
       } else {
         setVenues([]);
       }
