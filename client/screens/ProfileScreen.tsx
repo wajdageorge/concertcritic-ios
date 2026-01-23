@@ -64,7 +64,7 @@ export default function ProfileScreen() {
   const headerHeight = useHeaderHeight();
   const tabBarHeight = useBottomTabBarHeight();
   const insets = useSafeAreaInsets();
-  const { user, signOut } = useAuth();
+  const { user, signOut, refreshUser } = useAuth();
 
   const [reviews, setReviews] = useState<Review[]>([]);
   const [stats, setStats] = useState<UserStats>({ concerts: 0, artists: 0, venues: 0 });
@@ -114,6 +114,8 @@ export default function ProfileScreen() {
     if (!user?.id) return;
     
     try {
+      await refreshUser();
+      
       const [userResponse, reviewsResponse] = await Promise.all([
         fetch(`${getApiUrl()}/api/users/${user.id}`),
         fetch(`${getApiUrl()}/api/reviews?userId=${user.id}`),
@@ -158,7 +160,7 @@ export default function ProfileScreen() {
       setIsLoading(false);
       setIsRefreshing(false);
     }
-  }, [user]);
+  }, [user, refreshUser]);
 
   useEffect(() => {
     loadUserData();

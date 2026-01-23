@@ -11,6 +11,7 @@ interface AuthContextType {
   signUp: (email: string, password: string, username: string) => Promise<void>;
   signOut: () => Promise<void>;
   updateUser: (updates: Partial<User>) => Promise<void>;
+  refreshUser: () => Promise<void>;
 }
 
 const AuthContext = createContext<AuthContextType | undefined>(undefined);
@@ -108,6 +109,22 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     }
   };
 
+  const refreshUser = async () => {
+    if (user) {
+      try {
+        const response = await fetch(`${getApiUrl()}/api/users/${user.id}`);
+        if (response.ok) {
+          const data = await response.json();
+          const freshUser = data.user;
+          await storage.setUser(freshUser);
+          setUser(freshUser);
+        }
+      } catch (error) {
+        console.error("Failed to refresh user:", error);
+      }
+    }
+  };
+
   return (
     <AuthContext.Provider
       value={{
@@ -118,6 +135,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         signUp,
         signOut,
         updateUser,
+        refreshUser,
       }}
     >
       {children}

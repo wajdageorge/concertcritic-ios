@@ -6,9 +6,11 @@ import {
   TextInput,
   Pressable,
   ScrollView,
+  Platform,
 } from "react-native";
 import { Feather } from "@expo/vector-icons";
 import * as Haptics from "expo-haptics";
+import DateTimePicker, { DateTimePickerEvent } from "@react-native-community/datetimepicker";
 import { ThemedText } from "./ThemedText";
 import { Button } from "./Button";
 import { Colors, Spacing, BorderRadius } from "@/constants/theme";
@@ -44,19 +46,39 @@ export function FilterModal({
 }: FilterModalProps) {
   const [city, setCity] = useState(initialValues?.city || "");
   const [venue, setVenue] = useState(initialValues?.venue || "");
-  const [startDate, setStartDate] = useState(initialValues?.startDate || "");
-  const [endDate, setEndDate] = useState(initialValues?.endDate || "");
+  const [startDate, setStartDate] = useState<Date | undefined>(
+    initialValues?.startDate ? new Date(initialValues.startDate) : undefined
+  );
+  const [endDate, setEndDate] = useState<Date | undefined>(
+    initialValues?.endDate ? new Date(initialValues.endDate) : undefined
+  );
   const [year, setYear] = useState<number | undefined>(initialValues?.year);
+  const [showStartPicker, setShowStartPicker] = useState(false);
+  const [showEndPicker, setShowEndPicker] = useState(false);
 
   const currentYear = new Date().getFullYear();
   const years = Array.from({ length: 31 }, (_, i) => currentYear - i);
+
+  const formatDate = (date: Date | undefined): string => {
+    if (!date) return "";
+    return date.toISOString().split("T")[0];
+  };
+
+  const formatDisplayDate = (date: Date | undefined): string => {
+    if (!date) return "Select date";
+    return date.toLocaleDateString("en-US", {
+      year: "numeric",
+      month: "short",
+      day: "numeric",
+    });
+  };
 
   useEffect(() => {
     if (visible && initialValues) {
       setCity(initialValues.city || "");
       setVenue(initialValues.venue || "");
-      setStartDate(initialValues.startDate || "");
-      setEndDate(initialValues.endDate || "");
+      setStartDate(initialValues.startDate ? new Date(initialValues.startDate) : undefined);
+      setEndDate(initialValues.endDate ? new Date(initialValues.endDate) : undefined);
       setYear(initialValues.year);
     }
   }, [visible, initialValues]);
@@ -66,8 +88,8 @@ export function FilterModal({
     onApply({
       city: city.trim() || undefined,
       venue: venue.trim() || undefined,
-      startDate: startDate.trim() || undefined,
-      endDate: endDate.trim() || undefined,
+      startDate: formatDate(startDate) || undefined,
+      endDate: formatDate(endDate) || undefined,
       year: year,
     });
     onClose();
@@ -77,9 +99,11 @@ export function FilterModal({
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
     setCity("");
     setVenue("");
-    setStartDate("");
-    setEndDate("");
+    setStartDate(undefined);
+    setEndDate(undefined);
     setYear(undefined);
+    setShowStartPicker(false);
+    setShowEndPicker(false);
     onApply({});
     onClose();
   };
@@ -138,35 +162,116 @@ export function FilterModal({
             {showDateFilters ? (
               <>
                 <View style={styles.field}>
-                  <ThemedText style={styles.label}>Start Date (YYYY-MM-DD)</ThemedText>
-                  <View style={styles.inputContainer}>
+                  <ThemedText style={styles.label}>Start Date</ThemedText>
+                  <Pressable
+                    style={styles.dateButton}
+                    onPress={() => {
+                      Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+                      setShowStartPicker(true);
+                    }}
+                    testID="button-start-date"
+                  >
                     <Feather name="calendar" size={18} color={Colors.dark.textSecondary} />
-                    <TextInput
-                      style={styles.input}
-                      value={startDate}
-                      onChangeText={setStartDate}
-                      placeholder="2025-01-01"
-                      placeholderTextColor={Colors.dark.textSecondary}
-                      keyboardType="numbers-and-punctuation"
-                      testID="input-start-date"
-                    />
-                  </View>
+                    <ThemedText style={[styles.dateText, !startDate && styles.dateTextPlaceholder]}>
+                      {formatDisplayDate(startDate)}
+                    </ThemedText>
+                    {startDate ? (
+                      <Pressable
+                        onPress={() => {
+                          Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+                          setStartDate(undefined);
+                        }}
+                        hitSlop={8}
+                      >
+                        <Feather name="x" size={16} color={Colors.dark.textSecondary} />
+                      </Pressable>
+                    ) : null}
+                  </Pressable>
+                  {showStartPicker ? (
+                    <View style={styles.pickerContainer}>
+                      <DateTimePicker
+                        value={startDate || new Date()}
+                        mode="date"
+                        display={Platform.OS === "ios" ? "spinner" : "default"}
+                        onChange={(event: DateTimePickerEvent, selectedDate?: Date) => {
+                          if (Platform.OS === "android") {
+                            setShowStartPicker(false);
+                          }
+                          if (selectedDate) {
+                            setStartDate(selectedDate);
+                          }
+                        }}
+                        themeVariant="dark"
+                        textColor={Colors.dark.text}
+                        testID="picker-start-date"
+                      />
+                      {Platform.OS === "ios" ? (
+                        <Pressable
+                          style={styles.doneButton}
+                          onPress={() => setShowStartPicker(false)}
+                        >
+                          <ThemedText style={styles.doneButtonText}>Done</ThemedText>
+                        </Pressable>
+                      ) : null}
+                    </View>
+                  ) : null}
                 </View>
 
                 <View style={styles.field}>
-                  <ThemedText style={styles.label}>End Date (YYYY-MM-DD)</ThemedText>
-                  <View style={styles.inputContainer}>
+                  <ThemedText style={styles.label}>End Date</ThemedText>
+                  <Pressable
+                    style={styles.dateButton}
+                    onPress={() => {
+                      Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+                      setShowEndPicker(true);
+                    }}
+                    testID="button-end-date"
+                  >
                     <Feather name="calendar" size={18} color={Colors.dark.textSecondary} />
-                    <TextInput
-                      style={styles.input}
-                      value={endDate}
-                      onChangeText={setEndDate}
-                      placeholder="2025-12-31"
-                      placeholderTextColor={Colors.dark.textSecondary}
-                      keyboardType="numbers-and-punctuation"
-                      testID="input-end-date"
-                    />
-                  </View>
+                    <ThemedText style={[styles.dateText, !endDate && styles.dateTextPlaceholder]}>
+                      {formatDisplayDate(endDate)}
+                    </ThemedText>
+                    {endDate ? (
+                      <Pressable
+                        onPress={() => {
+                          Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+                          setEndDate(undefined);
+                        }}
+                        hitSlop={8}
+                      >
+                        <Feather name="x" size={16} color={Colors.dark.textSecondary} />
+                      </Pressable>
+                    ) : null}
+                  </Pressable>
+                  {showEndPicker ? (
+                    <View style={styles.pickerContainer}>
+                      <DateTimePicker
+                        value={endDate || new Date()}
+                        mode="date"
+                        display={Platform.OS === "ios" ? "spinner" : "default"}
+                        onChange={(event: DateTimePickerEvent, selectedDate?: Date) => {
+                          if (Platform.OS === "android") {
+                            setShowEndPicker(false);
+                          }
+                          if (selectedDate) {
+                            setEndDate(selectedDate);
+                          }
+                        }}
+                        themeVariant="dark"
+                        textColor={Colors.dark.text}
+                        minimumDate={startDate}
+                        testID="picker-end-date"
+                      />
+                      {Platform.OS === "ios" ? (
+                        <Pressable
+                          style={styles.doneButton}
+                          onPress={() => setShowEndPicker(false)}
+                        >
+                          <ThemedText style={styles.doneButtonText}>Done</ThemedText>
+                        </Pressable>
+                      ) : null}
+                    </View>
+                  ) : null}
                 </View>
               </>
             ) : null}
@@ -330,5 +435,41 @@ const styles = StyleSheet.create({
   yearTextActive: {
     color: Colors.dark.backgroundRoot,
     fontWeight: "600",
+  },
+  dateButton: {
+    flexDirection: "row",
+    alignItems: "center",
+    backgroundColor: Colors.dark.backgroundTertiary,
+    borderRadius: BorderRadius.sm,
+    borderWidth: 1,
+    borderColor: Colors.dark.border,
+    paddingHorizontal: Spacing.md,
+    height: Spacing.inputHeight,
+    gap: Spacing.sm,
+  },
+  dateText: {
+    flex: 1,
+    fontSize: 16,
+    color: Colors.dark.text,
+  },
+  dateTextPlaceholder: {
+    color: Colors.dark.textSecondary,
+  },
+  pickerContainer: {
+    backgroundColor: Colors.dark.backgroundTertiary,
+    borderRadius: BorderRadius.sm,
+    marginTop: Spacing.sm,
+    overflow: "hidden",
+  },
+  doneButton: {
+    alignItems: "center",
+    paddingVertical: Spacing.md,
+    borderTopWidth: 1,
+    borderTopColor: Colors.dark.border,
+  },
+  doneButtonText: {
+    fontSize: 16,
+    fontWeight: "600",
+    color: Colors.dark.primary,
   },
 });
