@@ -6,6 +6,10 @@ import {
   FlatList,
   ActivityIndicator,
   ScrollView,
+  Image,
+  Pressable,
+  Alert,
+  Platform,
 } from "react-native";
 import { useNavigation, useRoute, RouteProp } from "@react-navigation/native";
 import { useHeaderHeight } from "@react-navigation/elements";
@@ -13,6 +17,7 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { HeaderButton } from "@react-navigation/elements";
 import { Feather } from "@expo/vector-icons";
 import * as Haptics from "expo-haptics";
+import * as ImagePicker from "expo-image-picker";
 import Animated, { FadeInDown } from "react-native-reanimated";
 import { KeyboardAwareScrollViewCompat } from "@/components/KeyboardAwareScrollViewCompat";
 import { ThemedText } from "@/components/ThemedText";
@@ -26,6 +31,11 @@ import { Colors, Spacing, BorderRadius } from "@/constants/theme";
 import type { ConcertEvent, Review, RatingBreakdown } from "@/types";
 import type { NativeStackNavigationProp } from "@react-navigation/native-stack";
 import type { RootStackParamList } from "@/navigation/RootStackNavigator";
+
+interface MediaAttachment {
+  uri: string;
+  type: "image" | "video";
+}
 
 type CreateReviewRouteProp = RouteProp<RootStackParamList, "CreateReview">;
 
@@ -74,7 +84,123 @@ export default function CreateReviewScreen() {
     valueForMoney: 0,
   });
   const [content, setContent] = useState("");
+  const [attachments, setAttachments] = useState<MediaAttachment[]>([]);
   const [isSubmitting, setIsSubmitting] = useState(false);
+
+  const pickMedia = async () => {
+    const { status } = await ImagePicker.requestMediaLibraryPermissionsAsync();
+    
+    if (status !== "granted") {
+      if (Platform.OS !== "web") {
+        Alert.alert(
+          "Permission Required",
+          "Please allow access to your photo library to add photos.",
+          [{ text: "OK" }]
+        );
+      }
+      return;
+    }
+
+    const result = await ImagePicker.launchImageLibraryAsync({
+      mediaTypes: ["images", "videos"],
+      allowsMultipleSelection: true,
+      selectionLimit: 5 - attachments.length,
+      quality: 0.8,
+    });
+
+    if (!result.canceled && result.assets.length > 0) {
+      Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+      const newAttachments = result.assets.map(asset => ({
+        uri: asset.uri,
+        type: (asset.type === "video" ? "video" : "image") as "image" | "video",
+      }));
+      setAttachments(prev => [...prev, ...newAttachments].slice(0, 5));
+    }
+  };
+
+  const takePhoto = async () => {
+    const { status } = await ImagePicker.requestCameraPermissionsAsync();
+    
+    if (status !== "granted") {
+      if (Platform.OS !== "web") {
+        Alert.alert(
+          "Permission Required",
+          "Please allow camera access to take a photo.",
+          [{ text: "OK" }]
+        );
+      }
+      return;
+    }
+
+    const result = await ImagePicker.launchCameraAsync({
+      quality: 0.8,
+    });
+
+    if (!result.canceled && result.assets[0]) {
+      Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+      const newAttachment: MediaAttachment = { uri: result.assets[0].uri, type: "image" };
+      setAttachments(prev => [...prev, newAttachment].slice(0, 5));
+    }
+  };
+
+  const handleAddMedia = () => {
+    if (attachments.length >= 5) {
+      Alert.alert("Limit Reached", "You can add up to 5 photos/videos per review.");
+      return;
+    }
+
+    if (Platform.OS === "web") {
+      pickMedia();
+      return;
+    }
+
+    Alert.alert(
+      "Add Photo or Video",
+      "Choose how you'd like to add media",
+      [
+        { text: "Take Photo", onPress: takePhoto },
+        { text: "Choose from Library", onPress: pickMedia },
+        { text: "Cancel", style: "cancel" },
+      ]
+    );
+  };
+
+  const removeAttachment = (index: number) => {
+    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+    setAttachments(prev => prev.filter((_, i) => i !== index));
+  };
+
+  const uploadMedia = async (uri: string): Promise<string | null> => {
+    try {
+      const formData = new FormData();
+      const filename = uri.split("/").pop() || "media.jpg";
+      const match = /\.(\w+)$/.exec(filename);
+      const type = match ? `image/${match[1]}` : "image/jpeg";
+      
+      formData.append("file", {
+        uri,
+        name: filename,
+        type,
+      } as any);
+
+      const response = await fetch(`${getApiUrl()}/api/upload`, {
+        method: "POST",
+        body: formData,
+        headers: {
+          "Content-Type": "multipart/form-data",
+        },
+      });
+
+      if (response.ok) {
+        const data = await response.json();
+        return data.url;
+      }
+      return null;
+    } catch (error) {
+      console.error("Failed to upload media:", error);
+      return null;
+    }
+  };
 
   const updateRating = (key: keyof RatingBreakdown, value: number) => {
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
@@ -188,6 +314,16 @@ export default function CreateReviewScreen() {
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
 
     try {
+      const uploadedPhotos: string[] = [];
+      for (const attachment of attachments) {
+        if (attachment.uri.startsWith("file://") || attachment.uri.startsWith("content://")) {
+          const url = await uploadMedia(attachment.uri);
+          if (url) uploadedPhotos.push(url);
+        } else {
+          uploadedPhotos.push(attachment.uri);
+        }
+      }
+
       const reviewData = {
         id: Date.now().toString(),
         userId: user.id,
@@ -201,6 +337,7 @@ export default function CreateReviewScreen() {
         venueRating: ratings.venue,
         valueRating: ratings.valueForMoney,
         reviewText: content,
+        photos: uploadedPhotos,
         setlistId: selectedConcert.setlistId,
       };
 
@@ -361,6 +498,41 @@ export default function CreateReviewScreen() {
           textAlignVertical="top"
           testID="input-review-content"
         />
+      </View>
+
+      <View style={styles.mediaSection}>
+        <ThemedText style={styles.sectionTitle}>Add Photos/Videos</ThemedText>
+        <ThemedText style={styles.sectionSubtitle}>
+          Share moments from the show (up to 5)
+        </ThemedText>
+        <View style={styles.mediaGrid}>
+          {attachments.map((attachment, index) => (
+            <View key={index} style={styles.mediaItem}>
+              <Image source={{ uri: attachment.uri }} style={styles.mediaPreview} />
+              <Pressable 
+                style={styles.mediaRemoveButton} 
+                onPress={() => removeAttachment(index)}
+                testID={`button-remove-media-${index}`}
+              >
+                <Feather name="x" size={14} color={Colors.dark.text} />
+              </Pressable>
+              {attachment.type === "video" ? (
+                <View style={styles.mediaVideoIcon}>
+                  <Feather name="play" size={16} color={Colors.dark.text} />
+                </View>
+              ) : null}
+            </View>
+          ))}
+          {attachments.length < 5 ? (
+            <Pressable 
+              style={styles.mediaAddButton} 
+              onPress={handleAddMedia}
+              testID="button-add-media"
+            >
+              <Feather name="plus" size={28} color={Colors.dark.primary} />
+            </Pressable>
+          ) : null}
+        </View>
       </View>
 
       <Button
@@ -527,5 +699,58 @@ const styles = StyleSheet.create({
   submitButton: {
     backgroundColor: Colors.dark.primary,
     marginTop: Spacing.md,
+  },
+  mediaSection: {
+    marginBottom: Spacing.xl,
+  },
+  mediaGrid: {
+    flexDirection: "row",
+    flexWrap: "wrap",
+    gap: Spacing.sm,
+    marginTop: Spacing.md,
+  },
+  mediaItem: {
+    width: 80,
+    height: 80,
+    borderRadius: BorderRadius.sm,
+    overflow: "hidden",
+    position: "relative",
+  },
+  mediaPreview: {
+    width: "100%",
+    height: "100%",
+  },
+  mediaRemoveButton: {
+    position: "absolute",
+    top: 4,
+    right: 4,
+    width: 22,
+    height: 22,
+    borderRadius: 11,
+    backgroundColor: "rgba(0,0,0,0.6)",
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  mediaVideoIcon: {
+    position: "absolute",
+    bottom: 4,
+    left: 4,
+    width: 24,
+    height: 24,
+    borderRadius: 12,
+    backgroundColor: "rgba(0,0,0,0.6)",
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  mediaAddButton: {
+    width: 80,
+    height: 80,
+    borderRadius: BorderRadius.sm,
+    borderWidth: 2,
+    borderColor: Colors.dark.border,
+    borderStyle: "dashed",
+    alignItems: "center",
+    justifyContent: "center",
+    backgroundColor: Colors.dark.backgroundSecondary,
   },
 });

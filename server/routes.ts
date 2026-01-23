@@ -1,6 +1,38 @@
 import type { Express } from "express";
 import { createServer, type Server } from "node:http";
+import multer from "multer";
+import path from "path";
+import fs from "fs";
 import { storage } from "./storage";
+
+const uploadDir = path.join(process.cwd(), "uploads");
+if (!fs.existsSync(uploadDir)) {
+  fs.mkdirSync(uploadDir, { recursive: true });
+}
+
+const multerStorage = multer.diskStorage({
+  destination: (_req, _file, cb) => {
+    cb(null, uploadDir);
+  },
+  filename: (_req, file, cb) => {
+    const uniqueSuffix = Date.now() + "-" + Math.round(Math.random() * 1e9);
+    const ext = path.extname(file.originalname);
+    cb(null, uniqueSuffix + ext);
+  },
+});
+
+const upload = multer({
+  storage: multerStorage,
+  limits: { fileSize: 10 * 1024 * 1024 },
+  fileFilter: (_req, file, cb) => {
+    const allowedMimes = ["image/jpeg", "image/png", "image/gif", "image/webp", "video/mp4", "video/quicktime"];
+    if (allowedMimes.includes(file.mimetype)) {
+      cb(null, true);
+    } else {
+      cb(new Error("Invalid file type"));
+    }
+  },
+});
 
 const SETLIST_FM_API_KEY = process.env.SETLIST_FM_API_KEY;
 const SETLIST_FM_BASE_URL = "https://api.setlist.fm/rest/1.0";
@@ -747,6 +779,39 @@ export async function registerRoutes(app: Express): Promise<Server> {
       console.error("Unlike error:", error);
       return res.status(500).json({ error: "Failed to unlike review" });
     }
+  });
+
+  app.use("/uploads", (await import("express")).default.static(uploadDir));
+
+  app.post("/api/upload", upload.single("file"), (req, res) => {
+    if (!req.file) {
+      return res.status(400).json({ error: "No file uploaded" });
+    }
+
+    const baseUrl = process.env.REPLIT_DEV_DOMAIN 
+      ? `https://${process.env.REPLIT_DEV_DOMAIN}` 
+      : `http://localhost:5000`;
+    
+    const url = `${baseUrl}/uploads/${req.file.filename}`;
+    return res.json({ url, filename: req.file.filename });
+  });
+
+  app.post("/api/upload/multiple", upload.array("files", 10), (req, res) => {
+    const files = req.files as Express.Multer.File[];
+    if (!files || files.length === 0) {
+      return res.status(400).json({ error: "No files uploaded" });
+    }
+
+    const baseUrl = process.env.REPLIT_DEV_DOMAIN 
+      ? `https://${process.env.REPLIT_DEV_DOMAIN}` 
+      : `http://localhost:5000`;
+    
+    const urls = files.map(file => ({
+      url: `${baseUrl}/uploads/${file.filename}`,
+      filename: file.filename,
+      type: file.mimetype.startsWith("video/") ? "video" : "image",
+    }));
+    return res.json({ files: urls });
   });
 
   const httpServer = createServer(app);
