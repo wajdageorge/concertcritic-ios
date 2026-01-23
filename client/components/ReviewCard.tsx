@@ -8,6 +8,7 @@ import Animated, {
   withSpring,
 } from "react-native-reanimated";
 import { ThemedText } from "@/components/ThemedText";
+import { Avatar } from "@/components/Avatar";
 import { RatingStars } from "@/components/RatingStars";
 import { Colors, Spacing, BorderRadius } from "@/constants/theme";
 import type { Review } from "@/types";
@@ -90,15 +91,7 @@ export function ReviewCard({
       <View style={styles.header}>
         <Pressable onPress={onUserPress} style={styles.userInfo}>
           <View style={styles.avatar}>
-            {review.user?.avatarUrl ? (
-              <Image
-                source={{ uri: review.user.avatarUrl }}
-                style={styles.avatarImage}
-                resizeMode="cover"
-              />
-            ) : (
-              <Feather name="user" size={20} color={Colors.dark.textSecondary} />
-            )}
+            <Avatar uri={review.user?.avatarUrl} size={40} iconSize={20} />
           </View>
           <View style={styles.userDetails}>
             <ThemedText style={styles.displayName}>
