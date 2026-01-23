@@ -3,11 +3,11 @@ import {
   View,
   FlatList,
   StyleSheet,
-  Image,
   Pressable,
   Alert,
   Platform,
   RefreshControl,
+  Image,
 } from "react-native";
 import { useNavigation } from "@react-navigation/native";
 import { useHeaderHeight } from "@react-navigation/elements";
@@ -52,11 +52,21 @@ interface ReviewFromAPI {
   artistName: string;
   venueName: string;
   venueId?: string;
-  date: string;
+  concertDate: string;
   rating: number;
-  reviewText?: string;
+  content?: string;
+  photos?: string[];
   likesCount: number;
   createdAt: string;
+  user?: {
+    id: string;
+    username: string;
+    displayName: string;
+    avatarUrl?: string;
+    bio?: string;
+    location?: string;
+    createdAt: string;
+  };
 }
 
 export default function ProfileScreen() {
@@ -136,23 +146,23 @@ export default function ProfileScreen() {
           userId: r.userId,
           artistName: r.artistName,
           venueName: r.venueName,
-          concertDate: r.date,
+          concertDate: r.concertDate,
           rating: r.rating,
-          content: r.reviewText || "",
-          photos: [],
+          content: r.content || "",
+          photos: r.photos || [],
           createdAt: r.createdAt,
           likesCount: r.likesCount,
           commentsCount: 0,
           isLiked: false,
-          user: {
-            id: user.id,
-            username: user.username,
-            displayName: user.displayName,
-            avatarUrl: user.avatarUrl,
-            bio: user.bio || "",
-            location: user.location || "",
-            createdAt: user.createdAt,
-          },
+          user: r.user ? {
+            id: r.user.id,
+            username: r.user.username,
+            displayName: r.user.displayName,
+            avatarUrl: r.user.avatarUrl,
+            bio: r.user.bio || "",
+            location: r.user.location || "",
+            createdAt: r.user.createdAt,
+          } : undefined,
         }));
         setReviews(mappedReviews);
       }
@@ -221,11 +231,13 @@ export default function ProfileScreen() {
     }
   };
 
-  const renderHeader = () => (
+  const renderHeader = () => {
+    console.log("ProfileScreen user:", user?.username, "avatarUrl:", user?.avatarUrl);
+    return (
     <View style={styles.profileHeader}>
       <View style={styles.avatarContainer}>
         {user?.avatarUrl ? (
-          <Image source={{ uri: user.avatarUrl }} style={styles.avatar} />
+          <Image source={{ uri: user.avatarUrl }} style={styles.avatar} resizeMode="cover" />
         ) : (
           <View style={styles.avatarPlaceholder}>
             <Feather name="user" size={48} color={Colors.dark.textSecondary} />
@@ -333,6 +345,7 @@ export default function ProfileScreen() {
       <ThemedText style={styles.sectionTitle}>My Reviews</ThemedText>
     </View>
   );
+  };
 
   const renderItem = ({ item, index }: { item: Review; index: number }) => (
     <Animated.View entering={FadeInDown.delay(index * 50).springify()}>
@@ -437,12 +450,16 @@ const styles = StyleSheet.create({
     marginBottom: Spacing.xl,
   },
   avatarContainer: {
-    marginBottom: Spacing.lg,
-  },
-  avatar: {
     width: 100,
     height: 100,
     borderRadius: 50,
+    marginBottom: Spacing.lg,
+    backgroundColor: Colors.dark.backgroundSecondary,
+    overflow: "hidden",
+  },
+  avatar: {
+    width: "100%",
+    height: "100%",
   },
   avatarPlaceholder: {
     width: 100,

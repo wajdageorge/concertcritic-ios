@@ -33,9 +33,10 @@ interface ReviewFromAPI {
   artistName: string;
   venueName: string;
   venueId?: string;
-  date: string;
+  concertDate: string;
   rating: number;
-  reviewText?: string;
+  content?: string;
+  photos?: string[];
   likesCount: number;
   createdAt: string;
   user?: {
@@ -82,10 +83,10 @@ export default function ActivityScreen() {
           userId: r.userId,
           artistName: r.artistName,
           venueName: r.venueName,
-          concertDate: r.date,
+          concertDate: r.concertDate,
           rating: r.rating,
-          content: r.reviewText || "",
-          photos: [],
+          content: r.content || "",
+          photos: r.photos || [],
           createdAt: r.createdAt,
           likesCount: r.likesCount,
           commentsCount: 0,

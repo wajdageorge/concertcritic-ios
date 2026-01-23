@@ -94,6 +94,7 @@ export function ReviewCard({
               <Image
                 source={{ uri: review.user.avatarUrl }}
                 style={styles.avatarImage}
+                resizeMode="cover"
               />
             ) : (
               <Feather name="user" size={20} color={Colors.dark.textSecondary} />
@@ -210,11 +211,11 @@ const styles = StyleSheet.create({
     alignItems: "center",
     justifyContent: "center",
     marginRight: Spacing.sm,
+    overflow: "hidden",
   },
   avatarImage: {
-    width: 40,
-    height: 40,
-    borderRadius: 20,
+    width: "100%",
+    height: "100%",
   },
   userDetails: {
     flex: 1,

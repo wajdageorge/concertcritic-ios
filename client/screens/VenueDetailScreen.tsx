@@ -44,9 +44,10 @@ interface ReviewWithUser {
   artistName: string;
   venueName: string;
   venueId?: string;
-  date: string;
+  concertDate: string;
   rating: number;
-  reviewText?: string;
+  content?: string;
+  photos?: string[];
   likesCount: number;
   createdAt: string;
   user?: {
@@ -221,9 +222,9 @@ export default function VenueDetailScreen() {
         
         <ThemedText style={styles.reviewArtist}>{item.artistName}</ThemedText>
         
-        {item.reviewText ? (
+        {item.content ? (
           <ThemedText style={styles.reviewText} numberOfLines={3}>
-            {item.reviewText}
+            {item.content}
           </ThemedText>
         ) : null}
       </View>
