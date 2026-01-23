@@ -49,13 +49,15 @@ client/
 │   ├── MainTabNavigator.tsx
 │   └── RootStackNavigator.tsx
 ├── screens/
+│   ├── ActivityScreen.tsx
 │   ├── CreateReviewScreen.tsx
+│   ├── DiscoverScreen.tsx
 │   ├── EditProfileScreen.tsx
-│   ├── FeedScreen.tsx
 │   ├── LoginScreen.tsx
 │   ├── ProfileScreen.tsx
-│   ├── SearchScreen.tsx
-│   └── UserProfileScreen.tsx
+│   ├── ReviewDetailScreen.tsx
+│   ├── UserProfileScreen.tsx
+│   └── VenuesScreen.tsx
 └── types/
     └── index.ts         # TypeScript types
 
@@ -119,20 +121,45 @@ server/
 - User's reviews list
 - Edit profile and sign out
 
-### Search Screen
-- Concerts tab: Search mock concert data
-- Users tab: Search sample users
-- Tap concert to log review
-- Tap user to view profile
+### Discover Screen
+- **Upcoming Tab**: Fetches real events from Ticketmaster API
+  - Shows artist, venue, date, city, price range
+  - Event images from Ticketmaster
+  - Tap to log a review
+- **Past Tab**: Searches setlist.fm for past concerts
+  - Shows historical concerts with setlist data
+  - Artist search functionality
+
+### Review Detail Screen
+- Full rating breakdown (Performance, Sound Quality, Venue, Value for Money)
+- Overall rating with calculated average
+- Review text and metadata
+
+## API Integrations
+
+### Ticketmaster API
+- Endpoint: `/api/ticketmaster/events`
+- Used for discovering upcoming concerts
+- Requires `TICKETMASTER_API_KEY` secret
+
+### setlist.fm API
+- Endpoint: `/api/setlist/search`, `/api/setlist/:id`
+- Used for past concert data and setlists
+- Requires `SETLIST_FM_API_KEY` secret
 
 ## Recent Changes
 
+- January 2026: Ticketmaster Integration
+  - Added Ticketmaster API for upcoming events
+  - Updated Discover screen with Upcoming/Past tabs
+  - Real event data with images and pricing
+
 - January 2026: Initial MVP implementation
-  - Authentication system
-  - Feed with sample reviews
-  - Concert search and logging
-  - Profile management
-  - Dark theme with blue accent (matching logo)
+  - Authentication system with required login
+  - 5-tab bottom navigation (Discover, Venues, +, Activity, Profile)
+  - Detailed rating breakdown (5 categories)
+  - setlist.fm API integration for past concerts
+  - Dark theme with blue accent (#4AC3E0)
 
 ## User Preferences
 
