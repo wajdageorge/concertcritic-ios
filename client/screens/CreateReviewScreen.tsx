@@ -5,6 +5,7 @@ import {
   TextInput,
   FlatList,
   ActivityIndicator,
+  ScrollView,
 } from "react-native";
 import { useNavigation, useRoute, RouteProp } from "@react-navigation/native";
 import { useHeaderHeight } from "@react-navigation/elements";
@@ -20,12 +21,36 @@ import { RatingStars } from "@/components/RatingStars";
 import { Button } from "@/components/Button";
 import { useAuth } from "@/context/AuthContext";
 import { storage, MOCK_CONCERTS } from "@/lib/storage";
+import { getApiUrl } from "@/lib/query-client";
 import { Colors, Spacing, BorderRadius } from "@/constants/theme";
-import type { ConcertEvent, Review } from "@/types";
+import type { ConcertEvent, Review, RatingBreakdown } from "@/types";
 import type { NativeStackNavigationProp } from "@react-navigation/native-stack";
 import type { RootStackParamList } from "@/navigation/RootStackNavigator";
 
 type CreateReviewRouteProp = RouteProp<RootStackParamList, "CreateReview">;
+
+interface RatingInputProps {
+  label: string;
+  value: number;
+  onValueChange: (value: number) => void;
+}
+
+function RatingInput({ label, value, onValueChange }: RatingInputProps) {
+  return (
+    <View style={styles.ratingInputContainer}>
+      <View style={styles.ratingInputHeader}>
+        <ThemedText style={styles.ratingInputLabel}>{label}</ThemedText>
+        <ThemedText style={styles.ratingInputValue}>{value}/5</ThemedText>
+      </View>
+      <RatingStars
+        rating={value}
+        size={32}
+        editable
+        onRatingChange={onValueChange}
+      />
+    </View>
+  );
+}
 
 export default function CreateReviewScreen() {
   const navigation = useNavigation<NativeStackNavigationProp<RootStackParamList>>();
@@ -39,9 +64,73 @@ export default function CreateReviewScreen() {
     route.params?.concert || null
   );
   const [searchQuery, setSearchQuery] = useState("");
-  const [rating, setRating] = useState(0);
+  const [searchResults, setSearchResults] = useState<ConcertEvent[]>([]);
+  const [isSearching, setIsSearching] = useState(false);
+  const [ratings, setRatings] = useState<RatingBreakdown>({
+    overall: 0,
+    performance: 0,
+    soundQuality: 0,
+    venue: 0,
+    valueForMoney: 0,
+  });
   const [content, setContent] = useState("");
   const [isSubmitting, setIsSubmitting] = useState(false);
+
+  const updateRating = (key: keyof RatingBreakdown, value: number) => {
+    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+    setRatings((prev) => ({ ...prev, [key]: value }));
+  };
+
+  const calculateOverall = () => {
+    const { performance, soundQuality, venue, valueForMoney } = ratings;
+    const sum = performance + soundQuality + venue + valueForMoney;
+    const count = [performance, soundQuality, venue, valueForMoney].filter((r) => r > 0).length;
+    return count > 0 ? Math.round(sum / count) : 0;
+  };
+
+  React.useEffect(() => {
+    const overall = calculateOverall();
+    if (overall !== ratings.overall) {
+      setRatings((prev) => ({ ...prev, overall }));
+    }
+  }, [ratings.performance, ratings.soundQuality, ratings.venue, ratings.valueForMoney]);
+
+  const searchConcerts = async (query: string) => {
+    if (!query.trim()) {
+      setSearchResults([]);
+      return;
+    }
+
+    setIsSearching(true);
+    try {
+      const url = new URL("/api/setlist/search", getApiUrl());
+      url.searchParams.set("artistName", query);
+
+      const response = await fetch(url.toString());
+      const data = await response.json();
+
+      if (data.setlists && data.setlists.length > 0) {
+        setSearchResults(data.setlists);
+      } else {
+        const filtered = MOCK_CONCERTS.filter(
+          (c) =>
+            c.artistName.toLowerCase().includes(query.toLowerCase()) ||
+            c.venueName.toLowerCase().includes(query.toLowerCase())
+        );
+        setSearchResults(filtered);
+      }
+    } catch (error) {
+      console.error("Search failed:", error);
+      const filtered = MOCK_CONCERTS.filter(
+        (c) =>
+          c.artistName.toLowerCase().includes(searchQuery.toLowerCase()) ||
+          c.venueName.toLowerCase().includes(searchQuery.toLowerCase())
+      );
+      setSearchResults(filtered);
+    } finally {
+      setIsSearching(false);
+    }
+  };
 
   React.useLayoutEffect(() => {
     navigation.setOptions({
@@ -64,7 +153,7 @@ export default function CreateReviewScreen() {
           ? () => (
               <HeaderButton
                 onPress={handleSubmit}
-                disabled={isSubmitting || rating === 0}
+                disabled={isSubmitting || ratings.overall === 0}
               >
                 {isSubmitting ? (
                   <ActivityIndicator color={Colors.dark.primary} size="small" />
@@ -73,7 +162,7 @@ export default function CreateReviewScreen() {
                     style={[
                       styles.headerButtonText,
                       styles.postButton,
-                      rating === 0 && styles.postButtonDisabled,
+                      ratings.overall === 0 && styles.postButtonDisabled,
                     ]}
                   >
                     Post
@@ -82,19 +171,9 @@ export default function CreateReviewScreen() {
               </HeaderButton>
             )
           : undefined,
-      headerTitle: step === 1 ? "Log a Concert" : "New Review",
+      headerTitle: step === 1 ? "Log a Concert" : "Write Review",
     });
-  }, [navigation, step, isSubmitting, rating]);
-
-  const filteredConcerts = useMemo(() => {
-    if (!searchQuery) return MOCK_CONCERTS;
-    const query = searchQuery.toLowerCase();
-    return MOCK_CONCERTS.filter(
-      (c) =>
-        c.artistName.toLowerCase().includes(query) ||
-        c.venueName.toLowerCase().includes(query)
-    );
-  }, [searchQuery]);
+  }, [navigation, step, isSubmitting, ratings.overall]);
 
   const handleConcertSelect = (concert: ConcertEvent) => {
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
@@ -103,7 +182,7 @@ export default function CreateReviewScreen() {
   };
 
   const handleSubmit = async () => {
-    if (!selectedConcert || rating === 0 || !user) return;
+    if (!selectedConcert || ratings.overall === 0 || !user) return;
 
     setIsSubmitting(true);
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
@@ -115,7 +194,8 @@ export default function CreateReviewScreen() {
         artistName: selectedConcert.artistName,
         venueName: selectedConcert.venueName,
         concertDate: selectedConcert.date,
-        rating,
+        rating: ratings.overall,
+        ratings,
         content,
         photos: [],
         createdAt: new Date().toISOString(),
@@ -131,6 +211,7 @@ export default function CreateReviewScreen() {
         likesCount: 0,
         commentsCount: 0,
         isLiked: false,
+        setlistId: selectedConcert.setlistId,
       };
 
       await storage.addReview(newReview);
@@ -166,19 +247,25 @@ export default function CreateReviewScreen() {
             />
             <TextInput
               style={styles.searchInput}
-              placeholder="Search for a concert..."
+              placeholder="Search by artist name..."
               placeholderTextColor={Colors.dark.textSecondary}
               value={searchQuery}
-              onChangeText={setSearchQuery}
+              onChangeText={(text) => {
+                setSearchQuery(text);
+                searchConcerts(text);
+              }}
               autoCapitalize="none"
               autoCorrect={false}
               testID="input-concert-search"
             />
+            {isSearching ? (
+              <ActivityIndicator size="small" color={Colors.dark.primary} />
+            ) : null}
           </View>
         </View>
 
         <FlatList
-          data={filteredConcerts}
+          data={searchResults.length > 0 ? searchResults : MOCK_CONCERTS}
           renderItem={({ item, index }) => (
             <Animated.View entering={FadeInDown.delay(index * 30).springify()}>
               <ConcertEventCard
@@ -226,14 +313,40 @@ export default function CreateReviewScreen() {
         </View>
       ) : null}
 
-      <View style={styles.ratingSection}>
-        <ThemedText style={styles.sectionTitle}>Your Rating</ThemedText>
-        <RatingStars
-          rating={rating}
-          size={36}
-          editable
-          onRatingChange={setRating}
+      <ThemedText style={styles.sectionTitle}>Rate Your Experience</ThemedText>
+      <ThemedText style={styles.sectionSubtitle}>
+        Share your ratings across different aspects of the show
+      </ThemedText>
+
+      <View style={styles.ratingsContainer}>
+        <RatingInput
+          label="Performance"
+          value={ratings.performance}
+          onValueChange={(v) => updateRating("performance", v)}
         />
+        <RatingInput
+          label="Sound Quality"
+          value={ratings.soundQuality}
+          onValueChange={(v) => updateRating("soundQuality", v)}
+        />
+        <RatingInput
+          label="Venue"
+          value={ratings.venue}
+          onValueChange={(v) => updateRating("venue", v)}
+        />
+        <RatingInput
+          label="Value for Money"
+          value={ratings.valueForMoney}
+          onValueChange={(v) => updateRating("valueForMoney", v)}
+        />
+      </View>
+
+      <View style={styles.overallContainer}>
+        <ThemedText style={styles.overallLabel}>Overall Rating</ThemedText>
+        <View style={styles.overallRating}>
+          <RatingStars rating={ratings.overall} size={28} />
+          <ThemedText style={styles.overallValue}>{ratings.overall}/5</ThemedText>
+        </View>
       </View>
 
       <View style={styles.contentSection}>
@@ -253,7 +366,7 @@ export default function CreateReviewScreen() {
 
       <Button
         onPress={handleSubmit}
-        disabled={isSubmitting || rating === 0}
+        disabled={isSubmitting || ratings.overall === 0}
         style={styles.submitButton}
       >
         {isSubmitting ? (
@@ -335,14 +448,66 @@ const styles = StyleSheet.create({
     color: Colors.dark.textSecondary,
     marginTop: 4,
   },
-  ratingSection: {
+  sectionTitle: {
+    fontSize: 18,
+    fontWeight: "600",
+    color: Colors.dark.text,
+    marginBottom: Spacing.xs,
+  },
+  sectionSubtitle: {
+    fontSize: 14,
+    color: Colors.dark.textSecondary,
+    marginBottom: Spacing.lg,
+  },
+  ratingsContainer: {
+    backgroundColor: Colors.dark.backgroundSecondary,
+    borderRadius: BorderRadius.md,
+    padding: Spacing.lg,
     marginBottom: Spacing.xl,
   },
-  sectionTitle: {
+  ratingInputContainer: {
+    marginBottom: Spacing.lg,
+    paddingBottom: Spacing.lg,
+    borderBottomWidth: 1,
+    borderBottomColor: Colors.dark.border,
+  },
+  ratingInputHeader: {
+    flexDirection: "row",
+    justifyContent: "space-between",
+    alignItems: "center",
+    marginBottom: Spacing.sm,
+  },
+  ratingInputLabel: {
+    fontSize: 15,
+    color: Colors.dark.text,
+  },
+  ratingInputValue: {
+    fontSize: 14,
+    fontWeight: "600",
+    color: Colors.dark.textSecondary,
+  },
+  overallContainer: {
+    backgroundColor: Colors.dark.backgroundSecondary,
+    borderRadius: BorderRadius.md,
+    padding: Spacing.lg,
+    marginBottom: Spacing.xl,
+    alignItems: "center",
+  },
+  overallLabel: {
     fontSize: 16,
     fontWeight: "600",
     color: Colors.dark.text,
-    marginBottom: Spacing.md,
+    marginBottom: Spacing.sm,
+  },
+  overallRating: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: Spacing.md,
+  },
+  overallValue: {
+    fontSize: 20,
+    fontWeight: "700",
+    color: Colors.dark.starRating,
   },
   contentSection: {
     marginBottom: Spacing.xl,
@@ -357,6 +522,7 @@ const styles = StyleSheet.create({
     color: Colors.dark.text,
     minHeight: 150,
     lineHeight: 24,
+    marginTop: Spacing.md,
   },
   submitButton: {
     backgroundColor: Colors.dark.primary,

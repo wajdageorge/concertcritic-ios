@@ -8,6 +8,14 @@ export interface User {
   createdAt: string;
 }
 
+export interface RatingBreakdown {
+  overall: number;
+  performance: number;
+  soundQuality: number;
+  venue: number;
+  valueForMoney: number;
+}
+
 export interface Review {
   id: string;
   userId: string;
@@ -15,6 +23,7 @@ export interface Review {
   venueName: string;
   concertDate: string;
   rating: number;
+  ratings?: RatingBreakdown;
   content: string;
   photos: string[];
   createdAt: string;
@@ -22,6 +31,7 @@ export interface Review {
   likesCount: number;
   commentsCount: number;
   isLiked: boolean;
+  setlistId?: string;
 }
 
 export interface Comment {
@@ -40,6 +50,33 @@ export interface ConcertEvent {
   date: string;
   imageUrl?: string;
   city?: string;
+  setlistId?: string;
+  tourName?: string;
+}
+
+export interface Venue {
+  id: string;
+  name: string;
+  city: string;
+  country: string;
+  imageUrl?: string;
+  concertCount?: number;
+}
+
+export interface SetlistSong {
+  name: string;
+  info?: string;
+  tape?: boolean;
+}
+
+export interface Setlist {
+  id: string;
+  artistName: string;
+  venueName: string;
+  city: string;
+  date: string;
+  tourName?: string;
+  songs: SetlistSong[];
 }
 
 export interface UserStats {
