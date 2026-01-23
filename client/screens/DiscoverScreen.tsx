@@ -395,7 +395,7 @@ export default function DiscoverScreen() {
         onClose={() => setShowFilterModal(false)}
         onApply={handleApplyFilters}
         initialValues={filters}
-        showDateFilters={searchType === 0}
+        showDateFilters={true}
         showYearFilter={searchType === 1}
         showVenueFilter={false}
         title={searchType === 0 ? "Filter Events" : "Filter Past Concerts"}
