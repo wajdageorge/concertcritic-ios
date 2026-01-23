@@ -188,21 +188,19 @@ export default function DiscoverScreen() {
     return formatted;
   };
 
+  const handleUpcomingEventPress = async (item: UpcomingEvent) => {
+    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+    if (item.ticketUrl) {
+      const { openBrowserAsync } = await import("expo-web-browser");
+      await openBrowserAsync(item.ticketUrl);
+    }
+  };
+
   const renderUpcomingItem = ({ item, index }: { item: UpcomingEvent; index: number }) => (
     <Animated.View entering={FadeInDown.delay(index * 30).springify()}>
       <Pressable 
         style={styles.upcomingCard}
-        onPress={() => {
-          Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
-          const concert: ConcertEvent = {
-            id: item.id,
-            artistName: item.artistName,
-            venueName: item.venueName,
-            date: item.date,
-            city: item.city,
-          };
-          navigation.navigate("CreateReview", { concert });
-        }}
+        onPress={() => handleUpcomingEventPress(item)}
         testID={`upcoming-event-${index}`}
       >
         {item.imageUrl ? (
@@ -221,8 +219,9 @@ export default function DiscoverScreen() {
             <Text style={styles.priceRange}>{item.priceRange}</Text>
           ) : null}
         </View>
-        <View style={styles.chevronContainer}>
-          <Feather name="chevron-right" size={20} color={Colors.dark.textSecondary} />
+        <View style={styles.ticketButton}>
+          <Feather name="external-link" size={16} color={Colors.dark.primary} />
+          <Text style={styles.ticketButtonText}>Get Tickets</Text>
         </View>
       </Pressable>
     </Animated.View>
@@ -508,5 +507,20 @@ const styles = StyleSheet.create({
     fontSize: 11,
     fontWeight: "700",
     color: Colors.dark.text,
+  },
+  ticketButton: {
+    flexDirection: "row",
+    alignItems: "center",
+    backgroundColor: Colors.dark.backgroundTertiary,
+    paddingHorizontal: Spacing.md,
+    paddingVertical: Spacing.sm,
+    borderRadius: BorderRadius.sm,
+    marginRight: Spacing.md,
+    gap: Spacing.xs,
+  },
+  ticketButtonText: {
+    fontSize: 12,
+    fontWeight: "600",
+    color: Colors.dark.primary,
   },
 });
