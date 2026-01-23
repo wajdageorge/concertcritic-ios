@@ -45,7 +45,8 @@ export default function LoginScreen() {
       }
       Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
     } catch (e) {
-      setError("Something went wrong. Please try again.");
+      const errorMessage = e instanceof Error ? e.message : "Something went wrong. Please try again.";
+      setError(errorMessage);
       Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error);
     } finally {
       setIsLoading(false);

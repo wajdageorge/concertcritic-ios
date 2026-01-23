@@ -1,5 +1,6 @@
 import React, { createContext, useContext, useState, useEffect, ReactNode } from "react";
 import { storage } from "@/lib/storage";
+import { getApiUrl } from "@/lib/query-client";
 import type { User } from "@/types";
 
 interface AuthContextType {
@@ -36,32 +37,49 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     }
   };
 
-  const signIn = async (email: string, _password: string) => {
-    const newUser: User = {
-      id: Date.now().toString(),
-      username: email.split("@")[0],
-      displayName: email.split("@")[0],
-      bio: "",
-      location: "",
-      createdAt: new Date().toISOString(),
-    };
-    await storage.setUser(newUser);
+  const signIn = async (email: string, password: string) => {
+    const response = await fetch(`${getApiUrl()}/api/auth/login`, {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify({ email, password }),
+    });
+    
+    if (!response.ok) {
+      const data = await response.json();
+      throw new Error(data.error || "Failed to sign in");
+    }
+    
+    const data = await response.json();
+    await storage.setUser(data.user);
     await storage.setAuthenticated(true);
-    setUser(newUser);
+    setUser(data.user);
   };
 
-  const signUp = async (_email: string, _password: string, username: string) => {
-    const newUser: User = {
-      id: Date.now().toString(),
-      username: username.toLowerCase().replace(/\s+/g, ""),
-      displayName: username,
-      bio: "",
-      location: "",
-      createdAt: new Date().toISOString(),
-    };
-    await storage.setUser(newUser);
+  const signUp = async (email: string, password: string, username: string) => {
+    const response = await fetch(`${getApiUrl()}/api/auth/signup`, {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify({ 
+        email, 
+        password, 
+        username: username.toLowerCase().replace(/\s+/g, ""),
+        displayName: username,
+      }),
+    });
+    
+    if (!response.ok) {
+      const data = await response.json();
+      throw new Error(data.error || "Failed to create account");
+    }
+    
+    const data = await response.json();
+    await storage.setUser(data.user);
     await storage.setAuthenticated(true);
-    setUser(newUser);
+    setUser(data.user);
   };
 
   const signOut = async () => {
@@ -71,7 +89,20 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   const updateUser = async (updates: Partial<User>) => {
     if (user) {
-      const updatedUser = { ...user, ...updates };
+      const response = await fetch(`${getApiUrl()}/api/users/${user.id}`, {
+        method: "PATCH",
+        headers: {
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify(updates),
+      });
+      
+      if (!response.ok) {
+        throw new Error("Failed to update user");
+      }
+      
+      const data = await response.json();
+      const updatedUser = data.user || { ...user, ...updates };
       await storage.setUser(updatedUser);
       setUser(updatedUser);
     }

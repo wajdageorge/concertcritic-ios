@@ -125,28 +125,40 @@ export default function EditProfileScreen() {
       setIsUploadingImage(true);
       
       const formData = new FormData();
-      const filename = uri.split("/").pop() || "avatar.jpg";
-      const match = /\.(\w+)$/.exec(filename);
-      const type = match ? `image/${match[1]}` : "image/jpeg";
       
-      formData.append("file", {
-        uri,
-        name: filename,
-        type,
-      } as any);
+      if (Platform.OS === "web") {
+        if (uri.startsWith("blob:") || uri.startsWith("data:")) {
+          const response = await fetch(uri);
+          const blob = await response.blob();
+          const file = new File([blob], "avatar.jpg", { type: blob.type || "image/jpeg" });
+          formData.append("file", file);
+        } else {
+          const response = await fetch(uri);
+          const blob = await response.blob();
+          formData.append("file", blob, "avatar.jpg");
+        }
+      } else {
+        const filename = uri.split("/").pop() || "avatar.jpg";
+        const match = /\.(\w+)$/.exec(filename);
+        const type = match ? `image/${match[1]}` : "image/jpeg";
+        
+        formData.append("file", {
+          uri,
+          name: filename,
+          type,
+        } as any);
+      }
 
-      const response = await fetch(`${getApiUrl()}/api/upload`, {
+      const uploadResponse = await fetch(`${getApiUrl()}/api/upload`, {
         method: "POST",
         body: formData,
-        headers: {
-          "Content-Type": "multipart/form-data",
-        },
       });
 
-      if (response.ok) {
-        const data = await response.json();
+      if (uploadResponse.ok) {
+        const data = await uploadResponse.json();
         return data.url;
       }
+      console.error("Upload failed:", await uploadResponse.text());
       return null;
     } catch (error) {
       console.error("Failed to upload image:", error);
