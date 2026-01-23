@@ -46,17 +46,19 @@ interface RatingInputProps {
 }
 
 function RatingInput({ label, value, onValueChange }: RatingInputProps) {
+  const displayValue = Number.isInteger(value) ? value : value.toFixed(1);
   return (
     <View style={styles.ratingInputContainer}>
       <View style={styles.ratingInputHeader}>
         <ThemedText style={styles.ratingInputLabel}>{label}</ThemedText>
-        <ThemedText style={styles.ratingInputValue}>{value}/5</ThemedText>
+        <ThemedText style={styles.ratingInputValue}>{displayValue}/5</ThemedText>
       </View>
       <RatingStars
         rating={value}
         size={32}
         editable
         onRatingChange={onValueChange}
+        allowHalfStars
       />
     </View>
   );
@@ -481,7 +483,9 @@ export default function CreateReviewScreen() {
         <ThemedText style={styles.overallLabel}>Overall Rating</ThemedText>
         <View style={styles.overallRating}>
           <RatingStars rating={ratings.overall} size={28} />
-          <ThemedText style={styles.overallValue}>{ratings.overall}/5</ThemedText>
+          <ThemedText style={styles.overallValue}>
+            {Number.isInteger(ratings.overall) ? ratings.overall : ratings.overall.toFixed(1)}/5
+          </ThemedText>
         </View>
       </View>
 
