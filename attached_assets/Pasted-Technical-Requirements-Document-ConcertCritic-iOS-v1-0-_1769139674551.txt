@@ -1,0 +1,103 @@
+Technical Requirements Document: ConcertCritic (iOS) v1.0
+1. Project Overview
+Name: ConcertCritic
+Platform: iOS 16.0+ (SwiftUI)
+Core Value: A social journal for live music. Users track concerts they attend, rate performances, share photos, and follow friends' activity in a dedicated feed.
+Differentiation: Unlike generic setlist wikis, ConcertCritic focuses on the social experience (Feed, Comments, User Profiles) and personal history (Stats, Memories).
+2. Tech Stack & Architecture
+• Language: Swift 5.9+
+• UI Framework: SwiftUI (MVVM Architecture)
+• Backend: Supabase (PostgreSQL, Auth, Storage, Realtime)
+• External APIs:
+• Ticketmaster API: For discovering venues and concert dates.
+• Setlist.fm API: For retrieving setlists (Song lists).
+• Concurrency: Swift Concurrency (async/await) for all network calls.
+• Package Manager: Swift Package Manager (SPM).
+3. Database Schema (Supabase)
+The app must strictly adhere to these PostgreSQL table definitions.
+Table: profiles
+• id: UUID (Primary Key, references auth.users.id)
+• username: Text (Unique, indexed for search)
+• display_name: Text
+• avatar_url: Text (Nullable)
+• bio: Text
+• location: Text
+• created_at: Timestamptz
+Table: reviews
+• id: UUID (Primary Key)
+• user_id: UUID (Foreign Key -> profiles.id)
+• artist_name: Text
+• venue_name: Text
+• concert_date: Date
+• rating: Integer (1-5)
+• content: Text (The review text)
+• photos: Text[] (Array of image URLs)
+• created_at: Timestamptz
+Table: comments
+• id: UUID
+• review_id: UUID (Foreign Key -> reviews.id)
+• user_id: UUID (Foreign Key -> profiles.id)
+• content: Text
+• created_at: Timestamptz
+Table: social_interactions (Likes & Follows)
+• likes: (user_id, review_id)
+• follows: (follower_id, following_id)
+4. Application Architecture (MVVM)
+The app must be structured with strict separation of concerns to ensure scalability.
+A. Models (/Models)
+• Immutable Structs: All data models (Review, Profile, Concert) must be Codable structs.
+• Decodable Compliance: Do not use manual key mapping unless necessary. Use SnakeCase decoding strategy where possible, or CodingKeys to map user_id -> userId.
+B. Services (/Services)
+• SupabaseService (Singleton):
+• Handles all Auth (Sign Up, Sign In, Sign Out).
+• Handles all Database CRUD operations.
+• Requirement: Must use Relational Queries (Joins). Example: When fetching the Feed, fetch Review + Profile + Comment Count in a single query.
+• ConcertSearchService:
+• Abstracts Ticketmaster/Setlist.fm logic.
+• Returns a unified ConcertEvent model to the UI, regardless of which API provided the data.
+C. ViewModels (/ViewModels)
+• FeedViewModel: Manages the home feed state, pagination, and "Pull to Refresh".
+• SearchViewModel: Debounces user input to minimize API calls to Ticketmaster.
+• ProfileViewModel: Calculates stats locally (Total Concerts, Unique Artists) based on fetched data.
+5. Feature Specifications
+1. Authentication & Onboarding
+• Flow: Login Screen -> Sign Up / Sign In toggles.
+• Requirement: On successful Sign Up, immediately create a row in the public.profiles table with the user's chosen username.
+• Style: Dark, sleek, with "ConcertCritic" branding.
+2. The Activity Feed (Home)
+• Content: Chronological list of reviews from all users (Global Feed) or followed users (Friends Feed).
+• Interactivity:
+• User Header: Tapping the avatar/name navigates to UserProfileView.
+• Delete: If current_user.id == review.user_id, show a Trash icon to delete the review.
+• Performance: Must implement skeleton loading or progress indicators while fetching.
+3. Review Creation ("Log a Concert")
+• Step 1: Search for the concert (Ticketmaster API).
+• Step 2: Select the event (Pre-fills Artist, Venue, Date).
+• Step 3: Add Rating (1-5 Stars), Write Review, Upload Photos.
+• Step 4: Submit to Supabase.
+4. Search & Discovery
+• Scope: Dual search functionality.
+• Tab 1: Concerts: Search Ticketmaster for upcoming/past events.
+• Tab 2: Users: Search Supabase profiles by username (Case-insensitive ILIKE query).
+5. User Profile
+• Header: Large Avatar, Stats Bar (Concerts, Artists, Venues).
+• Content: List of user's past reviews.
+• Edit Mode: Allow updating display_name, bio, and avatar_url.
+6. UI/UX & Design System
+• Theme: Strict Dark Mode. Ensure Info.plist includes UIUserInterfaceStyle = Dark.
+• Components: Create reusable SwiftUI views:
+• ReviewCardView: Standardizes how a review looks in Feed and Profile.
+• RatingView: Reusable Star/Heart icon logic.
+• AsyncImageLoader: Handle image caching/loading states gracefully.
+• Navigation: Use NavigationStack (iOS 16+ standard).
+7. Implementation Steps for Replit
+Instruct the AI to execute in this order to prevent errors.
+1. Setup: Initialize the Xcode project (SwiftUI App). Add Supabase dependency via SPM.
+2. Core Foundation: Create Models.swift and SupabaseService.swift. Ensure Auth works first.
+3. Data Layer: Implement fetchFeed, createReview, and searchUsers in the Service.
+4. UI Construction: Build the TabView shell (Feed, Search, Profile).
+5. Feature Implementation:
+• Build FeedView using ReviewCardView.
+• Build ReviewCreationView with Ticketmaster search.
+• Build UserProfileView with stats calculation.
+6. Refinement: Add "Delete" capabilities, empty states (e.g., "No reviews yet"), and error handling alerts.
