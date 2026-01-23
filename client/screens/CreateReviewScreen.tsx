@@ -359,15 +359,18 @@ export default function CreateReviewScreen() {
         artistName: selectedConcert.artistName,
         venueName: selectedConcert.venueName,
         venueId: selectedConcert.venueId,
-        date: selectedConcert.date,
+        concertDate: selectedConcert.date,
         rating: ratings.overall,
-        performanceRating: ratings.performance,
-        soundQualityRating: ratings.soundQuality,
-        venueRating: ratings.venue,
-        valueRating: ratings.valueForMoney,
-        reviewText: content,
+        content: content,
         photos: uploadedPhotos,
         setlistId: selectedConcert.setlistId,
+        ratings: {
+          overall: ratings.overall,
+          performance: ratings.performance,
+          soundQuality: ratings.soundQuality,
+          venue: ratings.venue,
+          valueForMoney: ratings.valueForMoney,
+        },
       };
 
       const response = await fetch(`${getApiUrl()}/api/reviews`, {
