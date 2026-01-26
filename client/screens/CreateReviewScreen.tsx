@@ -231,7 +231,9 @@ export default function CreateReviewScreen() {
     const { performance, soundQuality, venue, valueForMoney } = ratings;
     const sum = performance + soundQuality + venue + valueForMoney;
     const count = [performance, soundQuality, venue, valueForMoney].filter((r) => r > 0).length;
-    return count > 0 ? Math.round(sum / count) : 0;
+    if (count === 0) return 0;
+    const avg = sum / count;
+    return Math.round(avg * 2) / 2;
   };
 
   React.useEffect(() => {

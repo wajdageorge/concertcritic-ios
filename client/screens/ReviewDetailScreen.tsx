@@ -1,10 +1,16 @@
-import React, { useState } from "react";
+import React, { useState, useEffect } from "react";
 import {
   View,
   StyleSheet,
   ScrollView,
   Image,
   Pressable,
+  TextInput,
+  FlatList,
+  ActivityIndicator,
+  Alert,
+  Platform,
+  Share,
 } from "react-native";
 import { useNavigation, useRoute, RouteProp } from "@react-navigation/native";
 import { useHeaderHeight } from "@react-navigation/elements";
@@ -14,11 +20,27 @@ import * as Haptics from "expo-haptics";
 import Animated, { FadeInDown, FadeInUp } from "react-native-reanimated";
 import { ThemedText } from "@/components/ThemedText";
 import { RatingStars } from "@/components/RatingStars";
-import { storage } from "@/lib/storage";
+import { Button } from "@/components/Button";
+import { useAuth } from "@/context/AuthContext";
+import { getApiUrl } from "@/lib/query-client";
 import { Colors, Spacing, BorderRadius } from "@/constants/theme";
 import type { RootStackParamList } from "@/navigation/RootStackNavigator";
 
 type ReviewDetailRouteProp = RouteProp<RootStackParamList, "ReviewDetail">;
+
+interface Comment {
+  id: string;
+  userId: string;
+  reviewId: string;
+  content: string;
+  createdAt: string;
+  user?: {
+    id: string;
+    username: string;
+    displayName?: string;
+    avatarUrl?: string;
+  };
+}
 
 interface RatingRowProps {
   label: string;
@@ -27,6 +49,7 @@ interface RatingRowProps {
 }
 
 function RatingRow({ label, rating, delay = 0 }: RatingRowProps) {
+  const displayRating = Number.isInteger(rating) ? rating : rating.toFixed(1);
   return (
     <Animated.View 
       entering={FadeInDown.delay(delay).springify()}
@@ -35,7 +58,7 @@ function RatingRow({ label, rating, delay = 0 }: RatingRowProps) {
       <ThemedText style={styles.ratingLabel}>{label}</ThemedText>
       <View style={styles.ratingValueContainer}>
         <RatingStars rating={rating} size={18} />
-        <ThemedText style={styles.ratingValue}>{rating}/5</ThemedText>
+        <ThemedText style={styles.ratingValue}>{displayRating}/5</ThemedText>
       </View>
     </Animated.View>
   );
@@ -46,16 +69,126 @@ export default function ReviewDetailScreen() {
   const route = useRoute<ReviewDetailRouteProp>();
   const headerHeight = useHeaderHeight();
   const insets = useSafeAreaInsets();
+  const { user } = useAuth();
   const { review } = route.params;
 
   const [isLiked, setIsLiked] = useState(review.isLiked);
   const [likesCount, setLikesCount] = useState(review.likesCount);
+  const [comments, setComments] = useState<Comment[]>([]);
+  const [commentsCount, setCommentsCount] = useState(review.commentsCount || 0);
+  const [showComments, setShowComments] = useState(false);
+  const [newComment, setNewComment] = useState("");
+  const [isLoadingComments, setIsLoadingComments] = useState(false);
+  const [isPostingComment, setIsPostingComment] = useState(false);
 
   const handleLike = async () => {
+    if (!user) return;
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
-    await storage.toggleLike(review.id);
-    setIsLiked(!isLiked);
-    setLikesCount(isLiked ? likesCount - 1 : likesCount + 1);
+    
+    try {
+      const method = isLiked ? "DELETE" : "POST";
+      await fetch(`${getApiUrl()}/api/reviews/${review.id}/like`, {
+        method,
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ userId: user.id }),
+      });
+      
+      setIsLiked(!isLiked);
+      setLikesCount(isLiked ? likesCount - 1 : likesCount + 1);
+    } catch (error) {
+      console.error("Failed to toggle like:", error);
+    }
+  };
+
+  const loadComments = async () => {
+    setIsLoadingComments(true);
+    try {
+      const response = await fetch(`${getApiUrl()}/api/reviews/${review.id}/comments`);
+      const data = await response.json();
+      setComments(data.comments || []);
+    } catch (error) {
+      console.error("Failed to load comments:", error);
+    } finally {
+      setIsLoadingComments(false);
+    }
+  };
+
+  const handleToggleComments = () => {
+    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+    if (!showComments) {
+      loadComments();
+    }
+    setShowComments(!showComments);
+  };
+
+  const handlePostComment = async () => {
+    if (!user || !newComment.trim()) return;
+    
+    setIsPostingComment(true);
+    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
+    
+    try {
+      const response = await fetch(`${getApiUrl()}/api/reviews/${review.id}/comments`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ userId: user.id, content: newComment.trim() }),
+      });
+      
+      const data = await response.json();
+      if (data.comment) {
+        setComments([data.comment, ...comments]);
+        setCommentsCount(commentsCount + 1);
+        setNewComment("");
+      }
+    } catch (error) {
+      console.error("Failed to post comment:", error);
+    } finally {
+      setIsPostingComment(false);
+    }
+  };
+
+  const handleDeleteComment = async (commentId: string) => {
+    try {
+      await fetch(`${getApiUrl()}/api/comments/${commentId}`, {
+        method: "DELETE",
+      });
+      setComments(comments.filter(c => c.id !== commentId));
+      setCommentsCount(Math.max(0, commentsCount - 1));
+      Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+    } catch (error) {
+      console.error("Failed to delete comment:", error);
+    }
+  };
+
+  const handleShare = async () => {
+    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+    
+    const shareText = `Check out this concert review!\n\n${review.artistName} at ${review.venueName}\nRating: ${ratings.overall}/5 stars\n\n"${review.content || 'Great show!'}"`;
+    
+    if (Platform.OS === "web") {
+      if (navigator.share) {
+        try {
+          await navigator.share({
+            title: `${review.artistName} Concert Review`,
+            text: shareText,
+          });
+        } catch (error) {
+          console.log("Share cancelled");
+        }
+      } else {
+        await navigator.clipboard.writeText(shareText);
+        Alert.alert("Copied!", "Review copied to clipboard");
+      }
+    } else {
+      try {
+        await Share.share({
+          message: shareText,
+          title: `${review.artistName} Concert Review`,
+        });
+      } catch (error) {
+        console.error("Share error:", error);
+      }
+    }
   };
 
   const formatDate = (dateString: string) => {
@@ -65,6 +198,21 @@ export default function ReviewDetailScreen() {
       month: "long",
       day: "numeric",
     });
+  };
+
+  const formatCommentDate = (dateString: string) => {
+    const date = new Date(dateString);
+    const now = new Date();
+    const diffMs = now.getTime() - date.getTime();
+    const diffMins = Math.floor(diffMs / 60000);
+    const diffHours = Math.floor(diffMs / 3600000);
+    const diffDays = Math.floor(diffMs / 86400000);
+
+    if (diffMins < 1) return "just now";
+    if (diffMins < 60) return `${diffMins}m ago`;
+    if (diffHours < 24) return `${diffHours}h ago`;
+    if (diffDays < 7) return `${diffDays}d ago`;
+    return date.toLocaleDateString();
   };
 
   const ratings = review.ratings || {
@@ -90,14 +238,7 @@ export default function ReviewDetailScreen() {
           onPress={() => Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light)}
         >
           <View style={styles.avatar}>
-            {review.user?.avatarUrl ? (
-              <Image
-                source={{ uri: review.user.avatarUrl }}
-                style={styles.avatarImage}
-              />
-            ) : (
-              <Feather name="user" size={24} color={Colors.dark.textSecondary} />
-            )}
+            <Feather name="user" size={24} color={Colors.dark.textSecondary} />
           </View>
           <View>
             <ThemedText style={styles.displayName}>
@@ -158,14 +299,14 @@ export default function ReviewDetailScreen() {
         </Animated.View>
       ) : null}
 
-      {review.photos.length > 0 ? (
+      {review.photos && review.photos.length > 0 ? (
         <Animated.View 
           entering={FadeInDown.delay(600).springify()} 
           style={styles.photosSection}
         >
           <ThemedText style={styles.sectionTitle}>Photos</ThemedText>
           <View style={styles.photosGrid}>
-            {review.photos.map((photo, index) => (
+            {review.photos.map((photo: string, index: number) => (
               <Image key={index} source={{ uri: photo }} style={styles.photo} />
             ))}
           </View>
@@ -179,6 +320,7 @@ export default function ReviewDetailScreen() {
         <Pressable
           onPress={handleLike}
           style={[styles.actionButton, isLiked && styles.actionButtonActive]}
+          testID="button-like"
         >
           <Feather
             name="heart"
@@ -190,18 +332,91 @@ export default function ReviewDetailScreen() {
           </ThemedText>
         </Pressable>
 
-        <View style={styles.actionButton}>
-          <Feather name="message-circle" size={20} color={Colors.dark.text} />
-          <ThemedText style={styles.actionText}>
-            {review.commentsCount} comments
+        <Pressable 
+          style={[styles.actionButton, showComments && styles.actionButtonActive]}
+          onPress={handleToggleComments}
+          testID="button-comments"
+        >
+          <Feather name="message-circle" size={20} color={showComments ? Colors.dark.primary : Colors.dark.text} />
+          <ThemedText style={[styles.actionText, showComments && { color: Colors.dark.primary }]}>
+            {commentsCount} comments
           </ThemedText>
-        </View>
+        </Pressable>
 
-        <Pressable style={styles.actionButton}>
+        <Pressable style={styles.actionButton} onPress={handleShare} testID="button-share">
           <Feather name="share" size={20} color={Colors.dark.text} />
           <ThemedText style={styles.actionText}>Share</ThemedText>
         </Pressable>
       </Animated.View>
+
+      {showComments ? (
+        <Animated.View 
+          entering={FadeInDown.springify()} 
+          style={styles.commentsSection}
+        >
+          <View style={styles.commentInputContainer}>
+            <TextInput
+              style={styles.commentInput}
+              placeholder="Write a comment..."
+              placeholderTextColor={Colors.dark.textSecondary}
+              value={newComment}
+              onChangeText={setNewComment}
+              multiline
+              testID="input-comment"
+            />
+            <Pressable
+              style={[
+                styles.postCommentButton,
+                (!newComment.trim() || isPostingComment) && styles.postCommentButtonDisabled,
+              ]}
+              onPress={handlePostComment}
+              disabled={!newComment.trim() || isPostingComment}
+              testID="button-post-comment"
+            >
+              {isPostingComment ? (
+                <ActivityIndicator size="small" color={Colors.dark.text} />
+              ) : (
+                <Feather name="send" size={18} color={Colors.dark.text} />
+              )}
+            </Pressable>
+          </View>
+
+          {isLoadingComments ? (
+            <ActivityIndicator size="small" color={Colors.dark.primary} style={styles.loadingComments} />
+          ) : comments.length > 0 ? (
+            <View style={styles.commentsList}>
+              {comments.map((comment) => (
+                <View key={comment.id} style={styles.commentItem}>
+                  <View style={styles.commentHeader}>
+                    <View style={styles.commentAvatar}>
+                      <Feather name="user" size={14} color={Colors.dark.textSecondary} />
+                    </View>
+                    <View style={styles.commentMeta}>
+                      <ThemedText style={styles.commentUsername}>
+                        {comment.user?.displayName || comment.user?.username || "User"}
+                      </ThemedText>
+                      <ThemedText style={styles.commentTime}>
+                        {formatCommentDate(comment.createdAt)}
+                      </ThemedText>
+                    </View>
+                    {user && comment.userId === user.id ? (
+                      <Pressable
+                        onPress={() => handleDeleteComment(comment.id)}
+                        hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
+                      >
+                        <Feather name="trash-2" size={14} color={Colors.dark.error} />
+                      </Pressable>
+                    ) : null}
+                  </View>
+                  <ThemedText style={styles.commentContent}>{comment.content}</ThemedText>
+                </View>
+              ))}
+            </View>
+          ) : (
+            <ThemedText style={styles.noComments}>No comments yet. Be the first!</ThemedText>
+          )}
+        </Animated.View>
+      ) : null}
     </ScrollView>
   );
 }
@@ -225,11 +440,6 @@ const styles = StyleSheet.create({
     alignItems: "center",
     justifyContent: "center",
     marginRight: Spacing.md,
-  },
-  avatarImage: {
-    width: 50,
-    height: 50,
-    borderRadius: 25,
   },
   displayName: {
     fontSize: 17,
@@ -306,7 +516,7 @@ const styles = StyleSheet.create({
     fontSize: 14,
     fontWeight: "600",
     color: Colors.dark.textSecondary,
-    minWidth: 30,
+    minWidth: 35,
     textAlign: "right",
   },
   reviewSection: {
@@ -359,5 +569,82 @@ const styles = StyleSheet.create({
   },
   actionTextActive: {
     color: "#E84855",
+  },
+  commentsSection: {
+    marginTop: Spacing.xl,
+  },
+  commentInputContainer: {
+    flexDirection: "row",
+    alignItems: "flex-end",
+    gap: Spacing.sm,
+    marginBottom: Spacing.lg,
+  },
+  commentInput: {
+    flex: 1,
+    backgroundColor: Colors.dark.backgroundSecondary,
+    borderRadius: BorderRadius.md,
+    padding: Spacing.md,
+    color: Colors.dark.text,
+    fontSize: 15,
+    minHeight: 44,
+    maxHeight: 100,
+  },
+  postCommentButton: {
+    backgroundColor: Colors.dark.primary,
+    width: 44,
+    height: 44,
+    borderRadius: 22,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  postCommentButtonDisabled: {
+    opacity: 0.5,
+  },
+  loadingComments: {
+    marginVertical: Spacing.lg,
+  },
+  commentsList: {
+    gap: Spacing.md,
+  },
+  commentItem: {
+    backgroundColor: Colors.dark.backgroundSecondary,
+    borderRadius: BorderRadius.md,
+    padding: Spacing.md,
+  },
+  commentHeader: {
+    flexDirection: "row",
+    alignItems: "center",
+    marginBottom: Spacing.sm,
+  },
+  commentAvatar: {
+    width: 28,
+    height: 28,
+    borderRadius: 14,
+    backgroundColor: Colors.dark.border,
+    alignItems: "center",
+    justifyContent: "center",
+    marginRight: Spacing.sm,
+  },
+  commentMeta: {
+    flex: 1,
+  },
+  commentUsername: {
+    fontSize: 14,
+    fontWeight: "600",
+    color: Colors.dark.text,
+  },
+  commentTime: {
+    fontSize: 12,
+    color: Colors.dark.textSecondary,
+  },
+  commentContent: {
+    fontSize: 14,
+    color: Colors.dark.text,
+    lineHeight: 20,
+  },
+  noComments: {
+    textAlign: "center",
+    color: Colors.dark.textSecondary,
+    marginVertical: Spacing.lg,
   },
 });

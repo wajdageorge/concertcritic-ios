@@ -1,4 +1,4 @@
-import { type User, type InsertUser, type Review, type InsertReview, type Venue, users, reviews, venues, followers, likes } from "@shared/schema";
+import { type User, type InsertUser, type Review, type InsertReview, type Venue, type Comment, type InsertComment, users, reviews, venues, followers, likes, comments } from "@shared/schema";
 import { db } from "./db";
 import { eq, and, sql, ilike, desc, count, countDistinct } from "drizzle-orm";
 
@@ -34,6 +34,13 @@ export interface IStorage {
   likeReview(userId: string, reviewId: string): Promise<void>;
   unlikeReview(userId: string, reviewId: string): Promise<void>;
   isLiked(userId: string, reviewId: string): Promise<boolean>;
+  
+  updateReview(id: string, data: Partial<Review>): Promise<Review | undefined>;
+  
+  createComment(comment: InsertComment): Promise<Comment>;
+  getCommentsByReview(reviewId: string): Promise<Comment[]>;
+  getCommentsCount(reviewId: string): Promise<number>;
+  deleteComment(id: string): Promise<void>;
 }
 
 export class DatabaseStorage implements IStorage {
@@ -301,6 +308,43 @@ export class DatabaseStorage implements IStorage {
         )
       );
     return !!result;
+  }
+
+  async updateReview(id: string, data: Partial<Review>): Promise<Review | undefined> {
+    const [updated] = await db
+      .update(reviews)
+      .set(data)
+      .where(eq(reviews.id, id))
+      .returning();
+    return updated || undefined;
+  }
+
+  async createComment(comment: InsertComment): Promise<Comment> {
+    const [newComment] = await db
+      .insert(comments)
+      .values(comment)
+      .returning();
+    return newComment;
+  }
+
+  async getCommentsByReview(reviewId: string): Promise<Comment[]> {
+    return db
+      .select()
+      .from(comments)
+      .where(eq(comments.reviewId, reviewId))
+      .orderBy(desc(comments.createdAt));
+  }
+
+  async getCommentsCount(reviewId: string): Promise<number> {
+    const [result] = await db
+      .select({ count: count() })
+      .from(comments)
+      .where(eq(comments.reviewId, reviewId));
+    return result?.count || 0;
+  }
+
+  async deleteComment(id: string): Promise<void> {
+    await db.delete(comments).where(eq(comments.id, id));
   }
 }
 

@@ -595,8 +595,10 @@ export async function registerRoutes(app: Express): Promise<Server> {
       const reviewsWithUsers = await Promise.all(
         reviews.map(async (review) => {
           const user = await storage.getUser(review.userId);
+          const commentsCount = await storage.getCommentsCount(review.id);
           return {
             ...review,
+            commentsCount,
             user: user ? { ...user, password: undefined } : null,
           };
         })
@@ -781,6 +783,74 @@ export async function registerRoutes(app: Express): Promise<Server> {
     } catch (error) {
       console.error("Unlike error:", error);
       return res.status(500).json({ error: "Failed to unlike review" });
+    }
+  });
+
+  app.patch("/api/reviews/:id", async (req, res) => {
+    try {
+      const review = await storage.updateReview(req.params.id, req.body);
+      if (!review) {
+        return res.status(404).json({ error: "Review not found" });
+      }
+      return res.json({ review });
+    } catch (error) {
+      console.error("Update review error:", error);
+      return res.status(500).json({ error: "Failed to update review" });
+    }
+  });
+
+  app.get("/api/reviews/:id/comments", async (req, res) => {
+    try {
+      const commentsData = await storage.getCommentsByReview(req.params.id);
+      const commentsWithUsers = await Promise.all(
+        commentsData.map(async (comment) => {
+          const user = await storage.getUser(comment.userId);
+          return {
+            ...comment,
+            user: user ? { ...user, password: undefined } : null,
+          };
+        })
+      );
+      return res.json({ comments: commentsWithUsers });
+    } catch (error) {
+      console.error("Get comments error:", error);
+      return res.status(500).json({ error: "Failed to get comments" });
+    }
+  });
+
+  app.post("/api/reviews/:id/comments", async (req, res) => {
+    try {
+      const { userId, content } = req.body;
+      if (!userId || !content) {
+        return res.status(400).json({ error: "User ID and content are required" });
+      }
+
+      const comment = await storage.createComment({
+        userId,
+        reviewId: req.params.id,
+        content,
+      });
+
+      const user = await storage.getUser(userId);
+      return res.json({ 
+        comment: {
+          ...comment,
+          user: user ? { ...user, password: undefined } : null,
+        }
+      });
+    } catch (error) {
+      console.error("Create comment error:", error);
+      return res.status(500).json({ error: "Failed to create comment" });
+    }
+  });
+
+  app.delete("/api/comments/:id", async (req, res) => {
+    try {
+      await storage.deleteComment(req.params.id);
+      return res.json({ success: true });
+    } catch (error) {
+      console.error("Delete comment error:", error);
+      return res.status(500).json({ error: "Failed to delete comment" });
     }
   });
 
