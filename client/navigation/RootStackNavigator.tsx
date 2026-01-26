@@ -4,6 +4,7 @@ import { createNativeStackNavigator } from "@react-navigation/native-stack";
 import MainTabNavigator from "@/navigation/MainTabNavigator";
 import LoginScreen from "@/screens/LoginScreen";
 import CreateReviewScreen from "@/screens/CreateReviewScreen";
+import EditReviewScreen from "@/screens/EditReviewScreen";
 import EditProfileScreen from "@/screens/EditProfileScreen";
 import UserProfileScreen from "@/screens/UserProfileScreen";
 import ReviewDetailScreen from "@/screens/ReviewDetailScreen";
@@ -17,6 +18,7 @@ export type RootStackParamList = {
   Login: undefined;
   MainTabs: undefined;
   CreateReview: { concert?: ConcertEvent } | undefined;
+  EditReview: { review: Review };
   EditProfile: undefined;
   UserProfile: { user: User };
   ReviewDetail: { review: Review };
@@ -58,6 +60,14 @@ export default function RootStackNavigator() {
             options={{
               presentation: "modal",
               headerTitle: "Log a Concert",
+            }}
+          />
+          <Stack.Screen
+            name="EditReview"
+            component={EditReviewScreen}
+            options={{
+              presentation: "modal",
+              headerTitle: "Edit Review",
             }}
           />
           <Stack.Screen

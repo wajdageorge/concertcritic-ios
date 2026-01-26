@@ -13,6 +13,7 @@ import {
   Share,
 } from "react-native";
 import { useNavigation, useRoute, RouteProp } from "@react-navigation/native";
+import type { NativeStackNavigationProp } from "@react-navigation/native-stack";
 import { useHeaderHeight } from "@react-navigation/elements";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { Feather } from "@expo/vector-icons";
@@ -65,7 +66,7 @@ function RatingRow({ label, rating, delay = 0 }: RatingRowProps) {
 }
 
 export default function ReviewDetailScreen() {
-  const navigation = useNavigation();
+  const navigation = useNavigation<NativeStackNavigationProp<RootStackParamList>>();
   const route = useRoute<ReviewDetailRouteProp>();
   const headerHeight = useHeaderHeight();
   const insets = useSafeAreaInsets();
@@ -347,6 +348,17 @@ export default function ReviewDetailScreen() {
           <Feather name="share" size={20} color={Colors.dark.text} />
           <ThemedText style={styles.actionText}>Share</ThemedText>
         </Pressable>
+
+        {user && user.id === review.userId ? (
+          <Pressable 
+            style={styles.actionButton} 
+            onPress={() => navigation.navigate("EditReview", { review })} 
+            testID="button-edit"
+          >
+            <Feather name="edit-2" size={20} color={Colors.dark.text} />
+            <ThemedText style={styles.actionText}>Edit</ThemedText>
+          </Pressable>
+        ) : null}
       </Animated.View>
 
       {showComments ? (
