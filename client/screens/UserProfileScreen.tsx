@@ -8,10 +8,41 @@ import Animated, { FadeInDown } from "react-native-reanimated";
 import { ReviewCard } from "@/components/ReviewCard";
 import { EmptyState } from "@/components/EmptyState";
 import { ThemedText } from "@/components/ThemedText";
-import { storage, SAMPLE_REVIEWS } from "@/lib/storage";
+import { getApiUrl } from "@/lib/query-client";
 import { Colors, Spacing, BorderRadius } from "@/constants/theme";
 import type { Review, User, UserStats } from "@/types";
 import type { RootStackParamList } from "@/navigation/RootStackNavigator";
+
+interface ReviewFromAPI {
+  id: string;
+  userId: string;
+  artistName: string;
+  venueName: string;
+  venueId?: string;
+  concertDate: string;
+  rating: number;
+  ratings?: {
+    overall: number;
+    performance: number;
+    soundQuality: number;
+    venue: number;
+    valueForMoney: number;
+  };
+  content?: string;
+  photos?: string[];
+  likesCount: number;
+  commentsCount?: number;
+  createdAt: string;
+  user?: {
+    id: string;
+    username: string;
+    displayName?: string;
+    avatarUrl?: string;
+    bio?: string;
+    location?: string;
+    createdAt: string;
+  };
+}
 
 type UserProfileRouteProp = RouteProp<RootStackParamList, "UserProfile">;
 
@@ -29,17 +60,52 @@ export default function UserProfileScreen() {
   });
 
   const loadUserData = useCallback(async () => {
-    const allReviews = SAMPLE_REVIEWS.filter((r) => r.userId === user.id);
-    setReviews(allReviews);
+    try {
+      const reviewsUrl = new URL("/api/reviews", getApiUrl());
+      reviewsUrl.searchParams.set("userId", user.id);
+      
+      const response = await fetch(reviewsUrl.toString());
+      if (response.ok) {
+        const data = await response.json();
+        const mappedReviews: Review[] = data.reviews.map((r: ReviewFromAPI) => ({
+          id: r.id,
+          userId: r.userId,
+          artistName: r.artistName,
+          venueName: r.venueName,
+          venueId: r.venueId,
+          concertDate: r.concertDate,
+          rating: r.rating,
+          ratings: r.ratings,
+          content: r.content || "",
+          photos: r.photos || [],
+          createdAt: r.createdAt,
+          likesCount: r.likesCount,
+          commentsCount: r.commentsCount || 0,
+          isLiked: false,
+          user: r.user ? {
+            id: r.user.id,
+            username: r.user.username,
+            displayName: r.user.displayName || r.user.username,
+            avatarUrl: r.user.avatarUrl,
+            bio: r.user.bio || "",
+            location: r.user.location || "",
+            createdAt: r.user.createdAt,
+          } : undefined,
+        }));
+        setReviews(mappedReviews);
 
-    const uniqueArtists = new Set(allReviews.map((r) => r.artistName)).size;
-    const uniqueVenues = new Set(allReviews.map((r) => r.venueName)).size;
+        const uniqueArtists = new Set(mappedReviews.map((r) => r.artistName)).size;
+        const uniqueVenues = new Set(mappedReviews.map((r) => r.venueName)).size;
 
-    setStats({
-      totalConcerts: allReviews.length,
-      uniqueArtists,
-      uniqueVenues,
-    });
+        setStats({
+          totalConcerts: mappedReviews.length,
+          uniqueArtists,
+          uniqueVenues,
+        });
+      }
+    } catch (error) {
+      console.error("Failed to load user data:", error);
+    }
   }, [user.id]);
 
   useEffect(() => {

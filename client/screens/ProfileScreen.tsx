@@ -153,6 +153,7 @@ export default function ProfileScreen() {
           userId: r.userId,
           artistName: r.artistName,
           venueName: r.venueName,
+          venueId: r.venueId,
           concertDate: r.concertDate,
           rating: r.rating,
           ratings: r.ratings,

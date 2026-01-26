@@ -249,6 +249,15 @@ shared/
   - Updated photo uploads to use FileSystem.File for better Expo compatibility
   - Replaced HeaderButton with Pressable for correct header alignment
 
+- January 2026: Code Review & Data Mapping Fixes (v4.0.5)
+  - Fixed ratings breakdown not showing in ReviewDetailScreen (was showing average for all categories)
+  - Updated ActivityScreen, ProfileScreen, UserProfileScreen to properly map ratings from API
+  - UserProfileScreen now fetches real data from API instead of using mock data
+  - Added venueId field to Review type and all review mappings
+  - Fixed VenueDetailScreen ReviewWithUser interface to include ratings
+  - Fixed MainTabNavigator typing issues with bottom tab navigator
+  - Removed unused imports and fixed type compatibility
+
 ## User Preferences
 
 - Dark mode only (strict)

@@ -21,6 +21,7 @@ export interface Review {
   userId: string;
   artistName: string;
   venueName: string;
+  venueId?: string;
   concertDate: string;
   rating: number;
   ratings?: RatingBreakdown;

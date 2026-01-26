@@ -46,9 +46,17 @@ interface ReviewWithUser {
   venueId?: string;
   concertDate: string;
   rating: number;
+  ratings?: {
+    overall: number;
+    performance: number;
+    soundQuality: number;
+    venue: number;
+    valueForMoney: number;
+  };
   content?: string;
   photos?: string[];
   likesCount: number;
+  commentsCount?: number;
   createdAt: string;
   user?: {
     id: string;
