@@ -16,7 +16,6 @@ import DateTimePicker, { DateTimePickerEvent } from "@react-native-community/dat
 import { useNavigation, useRoute, RouteProp } from "@react-navigation/native";
 import { useHeaderHeight } from "@react-navigation/elements";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
-import { HeaderButton } from "@react-navigation/elements";
 import { Feather } from "@expo/vector-icons";
 import * as Haptics from "expo-haptics";
 import * as ImagePicker from "expo-image-picker";
@@ -289,7 +288,7 @@ export default function CreateReviewScreen() {
   React.useLayoutEffect(() => {
     navigation.setOptions({
       headerLeft: () => (
-        <HeaderButton
+        <Pressable
           onPress={() => {
             if (step === 2 && !route.params?.concert) {
               setStep(1);
@@ -298,16 +297,18 @@ export default function CreateReviewScreen() {
               navigation.goBack();
             }
           }}
+          hitSlop={8}
         >
           <ThemedText style={styles.headerButtonText}>Cancel</ThemedText>
-        </HeaderButton>
+        </Pressable>
       ),
       headerRight:
         step === 2
           ? () => (
-              <HeaderButton
+              <Pressable
                 onPress={handleSubmit}
                 disabled={isSubmitting || ratings.overall === 0}
+                hitSlop={8}
               >
                 {isSubmitting ? (
                   <ActivityIndicator color={Colors.dark.primary} size="small" />
@@ -322,7 +323,7 @@ export default function CreateReviewScreen() {
                     Post
                   </ThemedText>
                 )}
-              </HeaderButton>
+              </Pressable>
             )
           : undefined,
       headerTitle: step === 1 ? "Log a Concert" : "Write Review",

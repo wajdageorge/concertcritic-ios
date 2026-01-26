@@ -1,9 +1,8 @@
 import React, { useState } from "react";
-import { View, StyleSheet, ActivityIndicator } from "react-native";
+import { View, StyleSheet, ActivityIndicator, Pressable } from "react-native";
 import { useNavigation } from "@react-navigation/native";
 import { useHeaderHeight } from "@react-navigation/elements";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
-import { HeaderButton } from "@react-navigation/elements";
 import { Feather } from "@expo/vector-icons";
 import * as Haptics from "expo-haptics";
 import { KeyboardAwareScrollViewCompat } from "@/components/KeyboardAwareScrollViewCompat";
@@ -28,18 +27,18 @@ export default function EditProfileScreen() {
   React.useLayoutEffect(() => {
     navigation.setOptions({
       headerLeft: () => (
-        <HeaderButton onPress={() => navigation.goBack()}>
+        <Pressable onPress={() => navigation.goBack()} hitSlop={8}>
           <ThemedText style={styles.cancelButton}>Cancel</ThemedText>
-        </HeaderButton>
+        </Pressable>
       ),
       headerRight: () => (
-        <HeaderButton onPress={handleSave} disabled={isSaving}>
+        <Pressable onPress={handleSave} disabled={isSaving} hitSlop={8}>
           {isSaving ? (
             <ActivityIndicator color={Colors.dark.primary} size="small" />
           ) : (
             <ThemedText style={styles.saveButton}>Save</ThemedText>
           )}
-        </HeaderButton>
+        </Pressable>
       ),
     });
   }, [navigation, isSaving, displayName, bio, location]);
