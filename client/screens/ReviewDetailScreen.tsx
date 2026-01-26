@@ -300,22 +300,8 @@ export default function ReviewDetailScreen() {
         </Animated.View>
       ) : null}
 
-      {review.photos && review.photos.length > 0 ? (
-        <Animated.View 
-          entering={FadeInDown.delay(600).springify()} 
-          style={styles.photosSection}
-        >
-          <ThemedText style={styles.sectionTitle}>Photos</ThemedText>
-          <View style={styles.photosGrid}>
-            {review.photos.map((photo: string, index: number) => (
-              <Image key={index} source={{ uri: photo }} style={styles.photo} />
-            ))}
-          </View>
-        </Animated.View>
-      ) : null}
-
       <Animated.View 
-        entering={FadeInDown.delay(700).springify()} 
+        entering={FadeInDown.delay(600).springify()} 
         style={styles.actionsSection}
       >
         <Pressable
@@ -543,19 +529,6 @@ const styles = StyleSheet.create({
     fontSize: 16,
     color: Colors.dark.text,
     lineHeight: 24,
-  },
-  photosSection: {
-    marginBottom: Spacing.xl,
-  },
-  photosGrid: {
-    flexDirection: "row",
-    flexWrap: "wrap",
-    gap: Spacing.sm,
-  },
-  photo: {
-    width: 100,
-    height: 100,
-    borderRadius: BorderRadius.sm,
   },
   actionsSection: {
     flexDirection: "row",

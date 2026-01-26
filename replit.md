@@ -263,6 +263,11 @@ shared/
   - Changed from FileSystem.File (incorrect) to { uri, type, name } object format
   - Added console logging for upload success/failure debugging
 
+- January 2026: Photo Feature Removed (v4.0.7)
+  - Temporarily removed photo attachment feature due to upload issues
+  - Removed photo UI from CreateReviewScreen and ReviewDetailScreen
+  - Feature can be re-enabled once upload issues are resolved
+
 ## User Preferences
 
 - Dark mode only (strict)
