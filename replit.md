@@ -258,6 +258,11 @@ shared/
   - Fixed MainTabNavigator typing issues with bottom tab navigator
   - Removed unused imports and fixed type compatibility
 
+- January 2026: Photo Upload Fix (v4.0.6)
+  - Fixed photo uploads by using correct React Native FormData format
+  - Changed from FileSystem.File (incorrect) to { uri, type, name } object format
+  - Added console logging for upload success/failure debugging
+
 ## User Preferences
 
 - Dark mode only (strict)

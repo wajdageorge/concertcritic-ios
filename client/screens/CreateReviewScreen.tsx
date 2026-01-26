@@ -19,7 +19,6 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { Feather } from "@expo/vector-icons";
 import * as Haptics from "expo-haptics";
 import * as ImagePicker from "expo-image-picker";
-import * as FileSystem from "expo-file-system";
 import Animated, { FadeInDown } from "react-native-reanimated";
 import { KeyboardAwareScrollViewCompat } from "@/components/KeyboardAwareScrollViewCompat";
 import { ThemedText } from "@/components/ThemedText";
@@ -197,8 +196,12 @@ export default function CreateReviewScreen() {
       const match = /\.(\w+)$/.exec(filename);
       const type = match ? `image/${match[1]}` : "image/jpeg";
       
-      const file = new (FileSystem as any).File(uri);
-      formData.append("file", file);
+      // React Native FormData expects this format for file uploads
+      formData.append("file", {
+        uri: uri,
+        type: type,
+        name: filename,
+      } as any);
 
       const response = await fetch(`${getApiUrl()}/api/upload`, {
         method: "POST",
@@ -207,9 +210,11 @@ export default function CreateReviewScreen() {
 
       if (response.ok) {
         const data = await response.json();
+        console.log("Upload successful:", data.url);
         return data.url;
       }
-      console.error("Upload failed with status:", response.status);
+      const errorText = await response.text();
+      console.error("Upload failed with status:", response.status, errorText);
       return null;
     } catch (error) {
       console.error("Failed to upload media:", error);
