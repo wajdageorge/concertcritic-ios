@@ -154,11 +154,10 @@ export default function MainTabNavigator() {
 
 const styles = StyleSheet.create({
   addButton: {
+    flex: 1,
     top: -20,
     justifyContent: "center",
     alignItems: "center",
-    width: 60,
-    height: 60,
   },
   addButtonInner: {
     width: 56,
