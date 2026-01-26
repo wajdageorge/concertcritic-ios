@@ -236,6 +236,13 @@ shared/
   - Setlist.fm integration for searching past concerts
   - Enhanced venue city filter functionality
 
+- January 2026: Comments & Social
+  - Added comments system for reviews (comments table with CRUD operations)
+  - Share review functionality using React Native Share API
+  - Edit review functionality for review owners
+  - Half-star ratings preserved correctly (Math.round(avg * 2) / 2)
+  - Fixed photo uploads by removing manual Content-Type header
+
 ## User Preferences
 
 - Dark mode only (strict)
