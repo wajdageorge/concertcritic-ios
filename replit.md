@@ -243,6 +243,12 @@ shared/
   - Half-star ratings preserved correctly (Math.round(avg * 2) / 2)
   - Fixed photo uploads by removing manual Content-Type header
 
+- January 2026: Bug Fixes (v4.0.4)
+  - Added PUT /api/reviews/:id endpoint for edit functionality
+  - Fixed action bar layout to prevent buttons from being cut off
+  - Updated photo uploads to use FileSystem.File for better Expo compatibility
+  - Replaced HeaderButton with Pressable for correct header alignment
+
 ## User Preferences
 
 - Dark mode only (strict)

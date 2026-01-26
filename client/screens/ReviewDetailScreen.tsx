@@ -559,17 +559,19 @@ const styles = StyleSheet.create({
   },
   actionsSection: {
     flexDirection: "row",
-    justifyContent: "space-around",
+    flexWrap: "wrap",
+    justifyContent: "flex-start",
     backgroundColor: Colors.dark.backgroundSecondary,
     borderRadius: BorderRadius.md,
-    padding: Spacing.lg,
+    padding: Spacing.md,
+    gap: Spacing.xs,
   },
   actionButton: {
     flexDirection: "row",
     alignItems: "center",
-    gap: Spacing.xs,
+    gap: 4,
     paddingVertical: Spacing.sm,
-    paddingHorizontal: Spacing.md,
+    paddingHorizontal: Spacing.sm,
     borderRadius: BorderRadius.sm,
   },
   actionButtonActive: {

@@ -621,6 +621,26 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
+  app.put("/api/reviews/:id", async (req, res) => {
+    try {
+      const { rating, content, ratings } = req.body;
+      const updateData: any = {};
+      
+      if (rating !== undefined) updateData.rating = rating;
+      if (content !== undefined) updateData.content = content;
+      if (ratings !== undefined) updateData.ratings = ratings;
+      
+      const updated = await storage.updateReview(req.params.id, updateData);
+      if (!updated) {
+        return res.status(404).json({ error: "Review not found" });
+      }
+      return res.json(updated);
+    } catch (error) {
+      console.error("Update review error:", error);
+      return res.status(500).json({ error: "Failed to update review" });
+    }
+  });
+
   app.get("/api/venues", async (req, res) => {
     try {
       const { city } = req.query;
