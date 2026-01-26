@@ -206,9 +206,6 @@ export default function CreateReviewScreen() {
       const response = await fetch(`${getApiUrl()}/api/upload`, {
         method: "POST",
         body: formData,
-        headers: {
-          "Content-Type": "multipart/form-data",
-        },
       });
 
       if (response.ok) {
