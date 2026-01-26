@@ -53,9 +53,17 @@ interface ReviewFromAPI {
   venueId?: string;
   concertDate: string;
   rating: number;
+  ratings?: {
+    overall: number;
+    performance: number;
+    soundQuality: number;
+    venue: number;
+    valueForMoney: number;
+  };
   content?: string;
   photos?: string[];
   likesCount: number;
+  commentsCount?: number;
   createdAt: string;
   user?: {
     id: string;
@@ -147,11 +155,12 @@ export default function ProfileScreen() {
           venueName: r.venueName,
           concertDate: r.concertDate,
           rating: r.rating,
+          ratings: r.ratings,
           content: r.content || "",
           photos: r.photos || [],
           createdAt: r.createdAt,
           likesCount: r.likesCount,
-          commentsCount: 0,
+          commentsCount: r.commentsCount || 0,
           isLiked: false,
           user: r.user ? {
             id: r.user.id,
