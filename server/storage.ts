@@ -292,15 +292,18 @@ export class DatabaseStorage implements IStorage {
 
   async likeReview(userId: string, reviewId: string): Promise<void> {
     await db.transaction(async (tx) => {
-      await tx
+      const inserted = await tx
         .insert(likes)
         .values({ userId, reviewId })
-        .onConflictDoNothing();
+        .onConflictDoNothing()
+        .returning();
       
-      await tx
-        .update(reviews)
-        .set({ likesCount: sql`${reviews.likesCount} + 1` })
-        .where(eq(reviews.id, reviewId));
+      if (inserted.length > 0) {
+        await tx
+          .update(reviews)
+          .set({ likesCount: sql`${reviews.likesCount} + 1` })
+          .where(eq(reviews.id, reviewId));
+      }
     });
   }
 
