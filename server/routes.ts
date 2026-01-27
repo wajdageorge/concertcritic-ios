@@ -581,10 +581,13 @@ export async function registerRoutes(app: Express): Promise<Server> {
 
   app.get("/api/reviews", async (req, res) => {
     try {
-      const { userId, venueId, limit = "50" } = req.query;
+      const { userId, venueId, following, limit = "50" } = req.query;
 
       let reviews;
-      if (userId && typeof userId === "string") {
+      if (following && typeof following === "string") {
+        // Get reviews from users that this user follows
+        reviews = await storage.getReviewsByFollowing(following);
+      } else if (userId && typeof userId === "string") {
         reviews = await storage.getReviewsByUser(userId);
       } else if (venueId && typeof venueId === "string") {
         reviews = await storage.getReviewsByVenue(venueId);

@@ -81,37 +81,55 @@ export default function ActivityScreen() {
   const [isSearching, setIsSearching] = useState(false);
   const [showSearch, setShowSearch] = useState(false);
 
+  const [globalReviews, setGlobalReviews] = useState<Review[]>([]);
+  const [friendsReviews, setFriendsReviews] = useState<Review[]>([]);
+
+  const mapReviews = (data: { reviews: ReviewFromAPI[] }): Review[] => {
+    return data.reviews.map((r: ReviewFromAPI) => ({
+      id: r.id,
+      userId: r.userId,
+      artistName: r.artistName,
+      venueName: r.venueName,
+      venueId: r.venueId,
+      concertDate: r.concertDate,
+      rating: r.rating,
+      ratings: r.ratings,
+      content: r.content || "",
+      photos: r.photos || [],
+      createdAt: r.createdAt,
+      likesCount: r.likesCount,
+      commentsCount: r.commentsCount || 0,
+      isLiked: false,
+      user: r.user ? {
+        id: r.user.id,
+        username: r.user.username,
+        displayName: r.user.displayName || r.user.username,
+        avatarUrl: r.user.avatarUrl,
+        bio: r.user.bio || "",
+        location: r.user.location || "",
+        createdAt: r.user.createdAt,
+      } : undefined,
+    }));
+  };
+
   const loadReviews = useCallback(async () => {
     try {
-      const response = await fetch(`${getApiUrl()}/api/reviews`);
-      if (response.ok) {
-        const data = await response.json();
-        const mappedReviews: Review[] = data.reviews.map((r: ReviewFromAPI) => ({
-          id: r.id,
-          userId: r.userId,
-          artistName: r.artistName,
-          venueName: r.venueName,
-          venueId: r.venueId,
-          concertDate: r.concertDate,
-          rating: r.rating,
-          ratings: r.ratings,
-          content: r.content || "",
-          photos: r.photos || [],
-          createdAt: r.createdAt,
-          likesCount: r.likesCount,
-          commentsCount: r.commentsCount || 0,
-          isLiked: false,
-          user: r.user ? {
-            id: r.user.id,
-            username: r.user.username,
-            displayName: r.user.displayName || r.user.username,
-            avatarUrl: r.user.avatarUrl,
-            bio: r.user.bio || "",
-            location: r.user.location || "",
-            createdAt: r.user.createdAt,
-          } : undefined,
-        }));
+      // Load global reviews
+      const globalResponse = await fetch(`${getApiUrl()}/api/reviews`);
+      if (globalResponse.ok) {
+        const data = await globalResponse.json();
+        const mappedReviews = mapReviews(data);
+        setGlobalReviews(mappedReviews);
         setReviews(mappedReviews);
+      }
+
+      // Load friends' reviews if logged in
+      if (user) {
+        const friendsResponse = await fetch(`${getApiUrl()}/api/reviews?following=${user.id}`);
+        if (friendsResponse.ok) {
+          const data = await friendsResponse.json();
+          setFriendsReviews(mapReviews(data));
+        }
       }
     } catch (error) {
       console.error("Failed to load reviews:", error);
@@ -119,7 +137,7 @@ export default function ActivityScreen() {
       setIsLoading(false);
       setIsRefreshing(false);
     }
-  }, []);
+  }, [user]);
 
   useEffect(() => {
     loadReviews();
@@ -255,10 +273,7 @@ export default function ActivityScreen() {
     navigation.navigate("UserProfile", { user: userObj });
   };
 
-  const filteredReviews =
-    feedType === 1
-      ? reviews.filter((r) => r.userId === user?.id)
-      : reviews;
+  const filteredReviews = feedType === 1 ? friendsReviews : globalReviews;
 
   const renderUserItem = ({ item, index }: { item: UserSearchResult; index: number }) => (
     <Animated.View entering={FadeInDown.delay(index * 30).springify()}>

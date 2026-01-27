@@ -15,6 +15,7 @@ export interface IStorage {
   getReviewsByUser(userId: string): Promise<Review[]>;
   getReviewsByVenue(venueId: string): Promise<Review[]>;
   getAllReviews(limit?: number): Promise<Review[]>;
+  getReviewsByFollowing(userId: string): Promise<Review[]>;
   getVenueAverageRating(venueId: string): Promise<{ avgRating: number; reviewCount: number } | null>;
   deleteReview(id: string): Promise<void>;
   
@@ -124,6 +125,28 @@ export class DatabaseStorage implements IStorage {
       .from(reviews)
       .orderBy(desc(reviews.createdAt))
       .limit(limit);
+  }
+
+  async getReviewsByFollowing(userId: string): Promise<Review[]> {
+    // Get all user IDs that this user follows
+    const followingIds = await db
+      .select({ followingId: followers.followingId })
+      .from(followers)
+      .where(eq(followers.followerId, userId));
+    
+    if (followingIds.length === 0) {
+      return [];
+    }
+    
+    const ids = followingIds.map(f => f.followingId);
+    
+    // Get reviews from followed users
+    return db
+      .select()
+      .from(reviews)
+      .where(sql`${reviews.userId} IN (${sql.join(ids.map(id => sql`${id}`), sql`, `)})`)
+      .orderBy(desc(reviews.createdAt))
+      .limit(50);
   }
 
   async getVenueAverageRating(venueId: string): Promise<{ avgRating: number; reviewCount: number } | null> {
