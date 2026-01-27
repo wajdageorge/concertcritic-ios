@@ -22,7 +22,7 @@ import { ThemedText } from "@/components/ThemedText";
 import { useAuth } from "@/context/AuthContext";
 import { getApiUrl } from "@/lib/query-client";
 import { Colors, Spacing, BorderRadius } from "@/constants/theme";
-import type { Review } from "@/types";
+import type { Review, Bookmark } from "@/types";
 import type { NativeStackNavigationProp } from "@react-navigation/native-stack";
 import type { RootStackParamList } from "@/navigation/RootStackNavigator";
 
@@ -84,6 +84,7 @@ export default function ProfileScreen() {
   const { user, signOut, refreshUser } = useAuth();
 
   const [reviews, setReviews] = useState<Review[]>([]);
+  const [bookmarks, setBookmarks] = useState<Bookmark[]>([]);
   const [stats, setStats] = useState<UserStats>({ concerts: 0, artists: 0, venues: 0 });
   const [followCounts, setFollowCounts] = useState<FollowCounts>({ followers: 0, following: 0 });
   const [isLoading, setIsLoading] = useState(true);
@@ -135,9 +136,12 @@ export default function ProfileScreen() {
         await refreshUser();
       }
       
-      const [userResponse, reviewsResponse] = await Promise.all([
+      const [userResponse, reviewsResponse, bookmarksResponse] = await Promise.all([
         fetch(`${getApiUrl()}/api/users/${user.id}`),
         fetch(`${getApiUrl()}/api/reviews?userId=${user.id}`),
+        fetch(`${getApiUrl()}/api/bookmarks`, {
+          headers: { "x-user-id": user.id },
+        }),
       ]);
 
       if (userResponse.ok) {
@@ -174,6 +178,11 @@ export default function ProfileScreen() {
           } : undefined,
         }));
         setReviews(mappedReviews);
+      }
+
+      if (bookmarksResponse.ok) {
+        const bookmarksData = await bookmarksResponse.json();
+        setBookmarks(bookmarksData.bookmarks || []);
       }
     } catch (error) {
       console.error("Failed to load user data:", error);
@@ -360,9 +369,85 @@ export default function ProfileScreen() {
         ))}
       </View>
 
+      {bookmarks.length > 0 ? (
+        <>
+          <ThemedText style={styles.sectionTitle}>Wishlist</ThemedText>
+          <View style={styles.wishlistContainer}>
+            {bookmarks.slice(0, 3).map((bookmark, index) => (
+              <Pressable
+                key={bookmark.id}
+                style={styles.wishlistItem}
+                onPress={() => handleWishlistItemPress(bookmark)}
+                testID={`wishlist-item-${index}`}
+              >
+                <View style={styles.wishlistInfo}>
+                  <ThemedText style={styles.wishlistArtist} numberOfLines={1}>
+                    {bookmark.artistName}
+                  </ThemedText>
+                  <ThemedText style={styles.wishlistDetails} numberOfLines={1}>
+                    {formatWishlistDate(bookmark.eventDate)} · {bookmark.venueName}
+                  </ThemedText>
+                </View>
+                <Pressable
+                  style={styles.wishlistRemove}
+                  onPress={() => handleRemoveBookmark(bookmark.eventId)}
+                  hitSlop={8}
+                >
+                  <Feather name="x" size={16} color={Colors.dark.textSecondary} />
+                </Pressable>
+              </Pressable>
+            ))}
+            {bookmarks.length > 3 ? (
+              <ThemedText style={styles.wishlistMore}>
+                +{bookmarks.length - 3} more events
+              </ThemedText>
+            ) : null}
+          </View>
+        </>
+      ) : null}
+
       <ThemedText style={styles.sectionTitle}>My Reviews</ThemedText>
     </View>
   );
+  };
+
+  const formatWishlistDate = (dateString: string) => {
+    const date = new Date(dateString);
+    return date.toLocaleDateString("en-US", { month: "short", day: "numeric" });
+  };
+
+  const handleWishlistItemPress = (bookmark: Bookmark) => {
+    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+    navigation.navigate("EventDetail", {
+      event: {
+        id: bookmark.eventId,
+        artistName: bookmark.artistName,
+        venueName: bookmark.venueName,
+        venueId: bookmark.venueId,
+        date: bookmark.eventDate,
+        time: bookmark.eventTime,
+        city: bookmark.city || "",
+        imageUrl: bookmark.imageUrl,
+        priceRange: bookmark.priceRange,
+        ticketUrl: bookmark.ticketUrl,
+        description: bookmark.description,
+        isUpcoming: true,
+      },
+    });
+  };
+
+  const handleRemoveBookmark = async (eventId: string) => {
+    if (!user) return;
+    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
+    try {
+      await fetch(`${getApiUrl()}/api/bookmarks/${eventId}`, {
+        method: "DELETE",
+        headers: { "x-user-id": user.id },
+      });
+      setBookmarks((prev) => prev.filter((b) => b.eventId !== eventId));
+    } catch (error) {
+      console.error("Failed to remove bookmark:", error);
+    }
   };
 
   const renderItem = ({ item, index }: { item: Review; index: number }) => (
@@ -647,5 +732,44 @@ const styles = StyleSheet.create({
   },
   accomplishmentTitleLocked: {
     color: Colors.dark.textSecondary,
+  },
+  wishlistContainer: {
+    width: "100%",
+    gap: Spacing.sm,
+  },
+  wishlistItem: {
+    flexDirection: "row",
+    alignItems: "center",
+    backgroundColor: Colors.dark.backgroundSecondary,
+    borderRadius: BorderRadius.md,
+    padding: Spacing.md,
+  },
+  wishlistInfo: {
+    flex: 1,
+    marginRight: Spacing.sm,
+  },
+  wishlistArtist: {
+    fontSize: 15,
+    fontWeight: "600",
+    color: Colors.dark.text,
+  },
+  wishlistDetails: {
+    fontSize: 13,
+    color: Colors.dark.textSecondary,
+    marginTop: 2,
+  },
+  wishlistRemove: {
+    width: 28,
+    height: 28,
+    borderRadius: 14,
+    backgroundColor: Colors.dark.backgroundTertiary,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  wishlistMore: {
+    fontSize: 13,
+    color: Colors.dark.textSecondary,
+    textAlign: "center",
+    marginTop: Spacing.xs,
   },
 });
