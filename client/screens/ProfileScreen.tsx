@@ -264,12 +264,28 @@ export default function ProfileScreen() {
       ) : null}
 
       <View style={styles.followRow}>
-        <Pressable style={styles.followItem}>
+        <Pressable
+          style={styles.followItem}
+          onPress={() => {
+            if (!user) return;
+            Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+            navigation.navigate("FollowList", { userId: user.id, type: "followers" });
+          }}
+          testID="button-followers"
+        >
           <ThemedText style={styles.followNumber}>{followCounts.followers}</ThemedText>
           <ThemedText style={styles.followLabel}>Followers</ThemedText>
         </Pressable>
         <View style={styles.followDivider} />
-        <Pressable style={styles.followItem}>
+        <Pressable
+          style={styles.followItem}
+          onPress={() => {
+            if (!user) return;
+            Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+            navigation.navigate("FollowList", { userId: user.id, type: "following" });
+          }}
+          testID="button-following"
+        >
           <ThemedText style={styles.followNumber}>{followCounts.following}</ThemedText>
           <ThemedText style={styles.followLabel}>Following</ThemedText>
         </Pressable>

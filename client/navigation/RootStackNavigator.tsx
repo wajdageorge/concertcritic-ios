@@ -9,6 +9,7 @@ import EditProfileScreen from "@/screens/EditProfileScreen";
 import UserProfileScreen from "@/screens/UserProfileScreen";
 import ReviewDetailScreen from "@/screens/ReviewDetailScreen";
 import VenueDetailScreen from "@/screens/VenueDetailScreen";
+import FollowListScreen from "@/screens/FollowListScreen";
 import { useAuth } from "@/context/AuthContext";
 import { useScreenOptions } from "@/hooks/useScreenOptions";
 import { Colors } from "@/constants/theme";
@@ -23,6 +24,7 @@ export type RootStackParamList = {
   UserProfile: { user: User };
   ReviewDetail: { review: Review };
   VenueDetail: { venueId: string; venueName: string };
+  FollowList: { userId: string; type: "followers" | "following" };
 };
 
 const Stack = createNativeStackNavigator<RootStackParamList>();
@@ -98,6 +100,13 @@ export default function RootStackNavigator() {
             options={{
               headerTitle: "Venue",
             }}
+          />
+          <Stack.Screen
+            name="FollowList"
+            component={FollowListScreen}
+            options={({ route }) => ({
+              headerTitle: route.params.type === "followers" ? "Followers" : "Following",
+            })}
           />
         </>
       )}

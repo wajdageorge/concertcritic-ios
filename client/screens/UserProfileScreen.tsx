@@ -1,6 +1,7 @@
 import React, { useState, useEffect, useCallback } from "react";
 import { View, FlatList, StyleSheet, Image, Pressable, ActivityIndicator } from "react-native";
-import { useRoute, RouteProp } from "@react-navigation/native";
+import { useRoute, RouteProp, useNavigation } from "@react-navigation/native";
+import type { NativeStackNavigationProp } from "@react-navigation/native-stack";
 import { useHeaderHeight } from "@react-navigation/elements";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { Feather } from "@expo/vector-icons";
@@ -50,6 +51,7 @@ interface ReviewFromAPI {
 type UserProfileRouteProp = RouteProp<RootStackParamList, "UserProfile">;
 
 export default function UserProfileScreen() {
+  const navigation = useNavigation<NativeStackNavigationProp<RootStackParamList>>();
   const route = useRoute<UserProfileRouteProp>();
   const headerHeight = useHeaderHeight();
   const insets = useSafeAreaInsets();
@@ -184,15 +186,29 @@ export default function UserProfileScreen() {
       <ThemedText style={styles.username}>@{user.username}</ThemedText>
 
       <View style={styles.followStatsRow}>
-        <View style={styles.followStatItem}>
+        <Pressable
+          style={styles.followStatItem}
+          onPress={() => {
+            Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+            navigation.navigate("FollowList", { userId: user.id, type: "followers" });
+          }}
+          testID="button-followers"
+        >
           <ThemedText style={styles.followStatNumber}>{followersCount}</ThemedText>
           <ThemedText style={styles.followStatLabel}>Followers</ThemedText>
-        </View>
+        </Pressable>
         <View style={styles.followStatDivider} />
-        <View style={styles.followStatItem}>
+        <Pressable
+          style={styles.followStatItem}
+          onPress={() => {
+            Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+            navigation.navigate("FollowList", { userId: user.id, type: "following" });
+          }}
+          testID="button-following"
+        >
           <ThemedText style={styles.followStatNumber}>{followingCount}</ThemedText>
           <ThemedText style={styles.followStatLabel}>Following</ThemedText>
-        </View>
+        </Pressable>
       </View>
 
       {!isOwnProfile ? (
