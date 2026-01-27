@@ -877,6 +877,92 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
+  // Bookmark endpoints
+  app.get("/api/bookmarks", async (req, res) => {
+    const userId = req.headers["x-user-id"] as string;
+    if (!userId) {
+      return res.status(401).json({ error: "Unauthorized" });
+    }
+
+    try {
+      const bookmarks = await storage.getBookmarksByUser(userId);
+      return res.json({ bookmarks });
+    } catch (error) {
+      console.error("Get bookmarks error:", error);
+      return res.status(500).json({ error: "Failed to get bookmarks" });
+    }
+  });
+
+  app.get("/api/bookmarks/check", async (req, res) => {
+    const userId = req.headers["x-user-id"] as string;
+    const { eventId } = req.query;
+
+    if (!userId) {
+      return res.status(401).json({ error: "Unauthorized" });
+    }
+
+    if (!eventId || typeof eventId !== "string") {
+      return res.status(400).json({ error: "Event ID required" });
+    }
+
+    try {
+      const isBookmarked = await storage.isBookmarked(userId, eventId);
+      return res.json({ isBookmarked });
+    } catch (error) {
+      console.error("Check bookmark error:", error);
+      return res.status(500).json({ error: "Failed to check bookmark" });
+    }
+  });
+
+  app.post("/api/bookmarks", async (req, res) => {
+    const userId = req.headers["x-user-id"] as string;
+    if (!userId) {
+      return res.status(401).json({ error: "Unauthorized" });
+    }
+
+    const { eventId, artistName, venueName, venueId, eventDate, eventTime, city, imageUrl, priceRange, ticketUrl, description } = req.body;
+
+    if (!eventId || !artistName || !venueName || !eventDate) {
+      return res.status(400).json({ error: "Missing required fields" });
+    }
+
+    try {
+      const bookmark = await storage.createBookmark({
+        userId,
+        eventId,
+        artistName,
+        venueName,
+        venueId,
+        eventDate,
+        eventTime,
+        city,
+        imageUrl,
+        priceRange,
+        ticketUrl,
+        description,
+      });
+      return res.json({ bookmark });
+    } catch (error) {
+      console.error("Create bookmark error:", error);
+      return res.status(500).json({ error: "Failed to create bookmark" });
+    }
+  });
+
+  app.delete("/api/bookmarks/:eventId", async (req, res) => {
+    const userId = req.headers["x-user-id"] as string;
+    if (!userId) {
+      return res.status(401).json({ error: "Unauthorized" });
+    }
+
+    try {
+      await storage.deleteBookmarkByEventId(userId, req.params.eventId);
+      return res.json({ success: true });
+    } catch (error) {
+      console.error("Delete bookmark error:", error);
+      return res.status(500).json({ error: "Failed to delete bookmark" });
+    }
+  });
+
   app.use("/uploads", (await import("express")).default.static(uploadDir));
 
   app.post("/api/upload", upload.single("file"), (req, res) => {

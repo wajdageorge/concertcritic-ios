@@ -139,6 +139,42 @@ export const insertCommentSchema = createInsertSchema(comments).omit({
   createdAt: true,
 });
 
+export const bookmarks = pgTable("bookmarks", {
+  id: varchar("id")
+    .primaryKey()
+    .default(sql`gen_random_uuid()`),
+  userId: varchar("user_id").notNull().references(() => users.id, { onDelete: "cascade" }),
+  eventId: text("event_id").notNull(),
+  artistName: text("artist_name").notNull(),
+  venueName: text("venue_name").notNull(),
+  venueId: text("venue_id"),
+  eventDate: text("event_date").notNull(),
+  eventTime: text("event_time"),
+  city: text("city"),
+  imageUrl: text("image_url"),
+  priceRange: text("price_range"),
+  ticketUrl: text("ticket_url"),
+  description: text("description"),
+  createdAt: timestamp("created_at").defaultNow().notNull(),
+}, (table) => ({
+  uniqueUserEvent: sql`UNIQUE(user_id, event_id)`,
+}));
+
+export const bookmarksRelations = relations(bookmarks, ({ one }) => ({
+  user: one(users, {
+    fields: [bookmarks.userId],
+    references: [users.id],
+  }),
+}));
+
+export const insertBookmarkSchema = createInsertSchema(bookmarks).omit({
+  id: true,
+  createdAt: true,
+});
+
+export type Bookmark = typeof bookmarks.$inferSelect;
+export type InsertBookmark = z.infer<typeof insertBookmarkSchema>;
+
 export type InsertUser = z.infer<typeof insertUserSchema>;
 export type User = typeof users.$inferSelect;
 export type Review = typeof reviews.$inferSelect;

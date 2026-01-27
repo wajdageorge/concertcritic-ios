@@ -23,22 +23,9 @@ import { SkeletonLoader } from "@/components/SkeletonLoader";
 import { FilterModal, type FilterValues } from "@/components/FilterModal";
 import { getApiUrl } from "@/lib/query-client";
 import { Colors, Spacing, BorderRadius } from "@/constants/theme";
-import type { ConcertEvent } from "@/types";
+import type { ConcertEvent, UpcomingEvent } from "@/types";
 import type { NativeStackNavigationProp } from "@react-navigation/native-stack";
 import type { RootStackParamList } from "@/navigation/RootStackNavigator";
-
-interface UpcomingEvent {
-  id: string;
-  artistName: string;
-  venueName: string;
-  date: string;
-  time?: string;
-  city: string;
-  imageUrl?: string;
-  priceRange?: string;
-  ticketUrl?: string;
-  isUpcoming: boolean;
-}
 
 export default function DiscoverScreen() {
   const navigation = useNavigation<NativeStackNavigationProp<RootStackParamList>>();
@@ -203,12 +190,9 @@ export default function DiscoverScreen() {
     return formatted;
   };
 
-  const handleUpcomingEventPress = async (item: UpcomingEvent) => {
+  const handleUpcomingEventPress = (item: UpcomingEvent) => {
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
-    if (item.ticketUrl) {
-      const { openBrowserAsync } = await import("expo-web-browser");
-      await openBrowserAsync(item.ticketUrl);
-    }
+    navigation.navigate("EventDetail", { event: item });
   };
 
   const renderUpcomingItem = ({ item, index }: { item: UpcomingEvent; index: number }) => (

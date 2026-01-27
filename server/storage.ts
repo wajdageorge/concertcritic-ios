@@ -1,4 +1,4 @@
-import { type User, type InsertUser, type Review, type InsertReview, type Venue, type Comment, type InsertComment, users, reviews, venues, followers, likes, comments } from "@shared/schema";
+import { type User, type InsertUser, type Review, type InsertReview, type Venue, type Comment, type InsertComment, type Bookmark, type InsertBookmark, users, reviews, venues, followers, likes, comments, bookmarks } from "@shared/schema";
 import { db } from "./db";
 import { eq, and, sql, ilike, desc, count, countDistinct } from "drizzle-orm";
 
@@ -42,6 +42,11 @@ export interface IStorage {
   getCommentsByReview(reviewId: string): Promise<Comment[]>;
   getCommentsCount(reviewId: string): Promise<number>;
   deleteComment(id: string): Promise<void>;
+  
+  createBookmark(bookmark: InsertBookmark): Promise<Bookmark>;
+  deleteBookmarkByEventId(userId: string, eventId: string): Promise<void>;
+  getBookmarksByUser(userId: string): Promise<Bookmark[]>;
+  isBookmarked(userId: string, eventId: string): Promise<boolean>;
 }
 
 export class DatabaseStorage implements IStorage {
@@ -368,6 +373,47 @@ export class DatabaseStorage implements IStorage {
 
   async deleteComment(id: string): Promise<void> {
     await db.delete(comments).where(eq(comments.id, id));
+  }
+
+  async createBookmark(bookmark: InsertBookmark): Promise<Bookmark> {
+    const [newBookmark] = await db
+      .insert(bookmarks)
+      .values(bookmark)
+      .onConflictDoNothing()
+      .returning();
+    return newBookmark;
+  }
+
+  async deleteBookmarkByEventId(userId: string, eventId: string): Promise<void> {
+    await db
+      .delete(bookmarks)
+      .where(
+        and(
+          eq(bookmarks.userId, userId),
+          eq(bookmarks.eventId, eventId)
+        )
+      );
+  }
+
+  async getBookmarksByUser(userId: string): Promise<Bookmark[]> {
+    return db
+      .select()
+      .from(bookmarks)
+      .where(eq(bookmarks.userId, userId))
+      .orderBy(desc(bookmarks.createdAt));
+  }
+
+  async isBookmarked(userId: string, eventId: string): Promise<boolean> {
+    const [result] = await db
+      .select()
+      .from(bookmarks)
+      .where(
+        and(
+          eq(bookmarks.userId, userId),
+          eq(bookmarks.eventId, eventId)
+        )
+      );
+    return !!result;
   }
 }
 

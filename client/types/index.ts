@@ -86,3 +86,35 @@ export interface UserStats {
   uniqueArtists: number;
   uniqueVenues: number;
 }
+
+export interface UpcomingEvent {
+  id: string;
+  artistName: string;
+  venueName: string;
+  venueId?: string;
+  date: string;
+  time?: string;
+  city: string;
+  imageUrl?: string;
+  priceRange?: string;
+  ticketUrl?: string;
+  description?: string;
+  isUpcoming: boolean;
+}
+
+export interface Bookmark {
+  id: string;
+  userId: string;
+  eventId: string;
+  artistName: string;
+  venueName: string;
+  venueId?: string;
+  eventDate: string;
+  eventTime?: string;
+  city?: string;
+  imageUrl?: string;
+  priceRange?: string;
+  ticketUrl?: string;
+  description?: string;
+  createdAt: string;
+}

@@ -10,10 +10,11 @@ import UserProfileScreen from "@/screens/UserProfileScreen";
 import ReviewDetailScreen from "@/screens/ReviewDetailScreen";
 import VenueDetailScreen from "@/screens/VenueDetailScreen";
 import FollowListScreen from "@/screens/FollowListScreen";
+import EventDetailScreen from "@/screens/EventDetailScreen";
 import { useAuth } from "@/context/AuthContext";
 import { useScreenOptions } from "@/hooks/useScreenOptions";
 import { Colors } from "@/constants/theme";
-import type { ConcertEvent, User, Review } from "@/types";
+import type { ConcertEvent, User, Review, UpcomingEvent } from "@/types";
 
 export type RootStackParamList = {
   Login: undefined;
@@ -25,6 +26,7 @@ export type RootStackParamList = {
   ReviewDetail: { review: Review };
   VenueDetail: { venueId: string; venueName: string };
   FollowList: { userId: string; type: "followers" | "following" };
+  EventDetail: { event: UpcomingEvent };
 };
 
 const Stack = createNativeStackNavigator<RootStackParamList>();
@@ -107,6 +109,13 @@ export default function RootStackNavigator() {
             options={({ route }) => ({
               headerTitle: route.params.type === "followers" ? "Followers" : "Following",
             })}
+          />
+          <Stack.Screen
+            name="EventDetail"
+            component={EventDetailScreen}
+            options={{
+              headerTitle: "Event Details",
+            }}
           />
         </>
       )}
