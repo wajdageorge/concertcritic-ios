@@ -413,7 +413,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
   });
 
   app.get("/api/ticketmaster/venues", async (req, res) => {
-    const { city, keyword, page = "0", size = "20" } = req.query;
+    const { city, keyword, stateCode, countryCode = "US", page = "0", size = "50" } = req.query;
 
     if (!TICKETMASTER_API_KEY) {
       return res.status(500).json({ error: "Ticketmaster API not configured" });
@@ -424,12 +424,17 @@ export async function registerRoutes(app: Express): Promise<Server> {
       url.searchParams.set("apikey", TICKETMASTER_API_KEY);
       url.searchParams.set("size", String(size));
       url.searchParams.set("page", String(page));
+      url.searchParams.set("countryCode", String(countryCode));
+      url.searchParams.set("sort", "relevance,desc");
       
       if (city && typeof city === "string") {
-        url.searchParams.set("city", city);
+        url.searchParams.set("keyword", city);
       }
       if (keyword && typeof keyword === "string") {
         url.searchParams.set("keyword", keyword);
+      }
+      if (stateCode && typeof stateCode === "string") {
+        url.searchParams.set("stateCode", stateCode);
       }
 
       const response = await fetch(url.toString());
@@ -439,19 +444,33 @@ export async function registerRoutes(app: Express): Promise<Server> {
       }
 
       const data = await response.json();
-      const venues = data._embedded?.venues?.map((v: any) => ({
-        id: v.id,
-        name: v.name,
-        address: v.address?.line1,
-        city: v.city?.name,
-        state: v.state?.name,
-        country: v.country?.name,
-        postalCode: v.postalCode,
-        latitude: v.location?.latitude ? parseFloat(v.location.latitude) : null,
-        longitude: v.location?.longitude ? parseFloat(v.location.longitude) : null,
-        imageUrl: v.images?.[0]?.url,
-        ticketmasterUrl: v.url,
-      })) || [];
+      const allVenues = data._embedded?.venues || [];
+      
+      const cityLower = city && typeof city === "string" ? city.toLowerCase() : "";
+      const venues = allVenues
+        .filter((v: any) => {
+          if (!cityLower) return true;
+          const venueCity = v.city?.name?.toLowerCase() || "";
+          const venueName = v.name?.toLowerCase() || "";
+          const venueState = v.state?.name?.toLowerCase() || "";
+          return venueCity.includes(cityLower) || 
+                 cityLower.includes(venueCity) ||
+                 venueName.includes(cityLower) ||
+                 venueState.includes(cityLower);
+        })
+        .map((v: any) => ({
+          id: v.id,
+          name: v.name,
+          address: v.address?.line1,
+          city: v.city?.name,
+          state: v.state?.name,
+          country: v.country?.name,
+          postalCode: v.postalCode,
+          latitude: v.location?.latitude ? parseFloat(v.location.latitude) : null,
+          longitude: v.location?.longitude ? parseFloat(v.location.longitude) : null,
+          imageUrl: v.images?.[0]?.url,
+          ticketmasterUrl: v.url,
+        }));
 
       return res.json({ venues, page: data.page });
     } catch (error) {

@@ -68,12 +68,7 @@ export default function VenuesScreen() {
       const data = await response.json();
       
       if (data.venues) {
-        const searchCity = city.toLowerCase().trim();
-        const filteredVenues = data.venues.filter((venue: TicketmasterVenue) => {
-          const venueCity = venue.city?.toLowerCase().trim() || "";
-          return venueCity.includes(searchCity) || searchCity.includes(venueCity);
-        });
-        setVenues(filteredVenues);
+        setVenues(data.venues);
       } else {
         setVenues([]);
       }
