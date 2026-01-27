@@ -1,13 +1,16 @@
 import React, { useState, useEffect, useCallback } from "react";
-import { View, FlatList, StyleSheet, Image } from "react-native";
+import { View, FlatList, StyleSheet, Image, Pressable, ActivityIndicator } from "react-native";
 import { useRoute, RouteProp } from "@react-navigation/native";
 import { useHeaderHeight } from "@react-navigation/elements";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { Feather } from "@expo/vector-icons";
+import * as Haptics from "expo-haptics";
 import Animated, { FadeInDown } from "react-native-reanimated";
 import { ReviewCard } from "@/components/ReviewCard";
 import { EmptyState } from "@/components/EmptyState";
 import { ThemedText } from "@/components/ThemedText";
+import { Button } from "@/components/Button";
+import { useAuth } from "@/context/AuthContext";
 import { getApiUrl } from "@/lib/query-client";
 import { Colors, Spacing, BorderRadius } from "@/constants/theme";
 import type { Review, User, UserStats } from "@/types";
@@ -50,6 +53,7 @@ export default function UserProfileScreen() {
   const route = useRoute<UserProfileRouteProp>();
   const headerHeight = useHeaderHeight();
   const insets = useSafeAreaInsets();
+  const { user: currentUser } = useAuth();
   const { user } = route.params;
 
   const [reviews, setReviews] = useState<Review[]>([]);
@@ -58,15 +62,25 @@ export default function UserProfileScreen() {
     uniqueArtists: 0,
     uniqueVenues: 0,
   });
+  const [followersCount, setFollowersCount] = useState(0);
+  const [followingCount, setFollowingCount] = useState(0);
+  const [isFollowing, setIsFollowing] = useState(false);
+  const [isFollowLoading, setIsFollowLoading] = useState(false);
+
+  const isOwnProfile = currentUser?.id === user.id;
 
   const loadUserData = useCallback(async () => {
     try {
       const reviewsUrl = new URL("/api/reviews", getApiUrl());
       reviewsUrl.searchParams.set("userId", user.id);
       
-      const response = await fetch(reviewsUrl.toString());
-      if (response.ok) {
-        const data = await response.json();
+      const [reviewsResponse, userResponse] = await Promise.all([
+        fetch(reviewsUrl.toString()),
+        fetch(`${getApiUrl()}/api/users/${user.id}`),
+      ]);
+
+      if (reviewsResponse.ok) {
+        const data = await reviewsResponse.json();
         const mappedReviews: Review[] = data.reviews.map((r: ReviewFromAPI) => ({
           id: r.id,
           userId: r.userId,
@@ -103,10 +117,52 @@ export default function UserProfileScreen() {
           uniqueVenues,
         });
       }
+
+      if (userResponse.ok) {
+        const userData = await userResponse.json();
+        setFollowersCount(userData.followCounts?.followers || 0);
+        setFollowingCount(userData.followCounts?.following || 0);
+      }
+
+      // Check if current user is following this user
+      if (currentUser && !isOwnProfile) {
+        const isFollowingResponse = await fetch(
+          `${getApiUrl()}/api/users/${currentUser.id}/is-following/${user.id}`
+        );
+        if (isFollowingResponse.ok) {
+          const { isFollowing: following } = await isFollowingResponse.json();
+          setIsFollowing(following);
+        }
+      }
     } catch (error) {
       console.error("Failed to load user data:", error);
     }
-  }, [user.id]);
+  }, [user.id, currentUser, isOwnProfile]);
+
+  const handleFollowToggle = async () => {
+    if (!currentUser || isOwnProfile) return;
+
+    setIsFollowLoading(true);
+    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
+
+    try {
+      const url = `${getApiUrl()}/api/follow/${user.id}`;
+      const response = await fetch(url, {
+        method: isFollowing ? "DELETE" : "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ followerId: currentUser.id }),
+      });
+
+      if (response.ok) {
+        setIsFollowing(!isFollowing);
+        setFollowersCount(prev => isFollowing ? prev - 1 : prev + 1);
+      }
+    } catch (error) {
+      console.error("Failed to toggle follow:", error);
+    } finally {
+      setIsFollowLoading(false);
+    }
+  };
 
   useEffect(() => {
     loadUserData();
@@ -126,6 +182,43 @@ export default function UserProfileScreen() {
 
       <ThemedText style={styles.displayName}>{user.displayName}</ThemedText>
       <ThemedText style={styles.username}>@{user.username}</ThemedText>
+
+      <View style={styles.followStatsRow}>
+        <View style={styles.followStatItem}>
+          <ThemedText style={styles.followStatNumber}>{followersCount}</ThemedText>
+          <ThemedText style={styles.followStatLabel}>Followers</ThemedText>
+        </View>
+        <View style={styles.followStatDivider} />
+        <View style={styles.followStatItem}>
+          <ThemedText style={styles.followStatNumber}>{followingCount}</ThemedText>
+          <ThemedText style={styles.followStatLabel}>Following</ThemedText>
+        </View>
+      </View>
+
+      {!isOwnProfile ? (
+        <Pressable
+          onPress={handleFollowToggle}
+          style={[
+            styles.followButton,
+            isFollowing && styles.followButtonFollowing,
+          ]}
+          disabled={isFollowLoading}
+          testID="button-follow"
+        >
+          {isFollowLoading ? (
+            <ActivityIndicator size="small" color={isFollowing ? Colors.dark.primary : Colors.dark.text} />
+          ) : (
+            <ThemedText
+              style={[
+                styles.followButtonText,
+                isFollowing && styles.followButtonTextFollowing,
+              ]}
+            >
+              {isFollowing ? "Following" : "Follow"}
+            </ThemedText>
+          )}
+        </Pressable>
+      ) : null}
 
       {user.bio ? (
         <ThemedText style={styles.bio}>{user.bio}</ThemedText>
@@ -229,6 +322,53 @@ const styles = StyleSheet.create({
     fontSize: 16,
     color: Colors.dark.textSecondary,
     marginBottom: Spacing.sm,
+  },
+  followStatsRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    marginTop: Spacing.sm,
+    marginBottom: Spacing.md,
+  },
+  followStatItem: {
+    alignItems: "center",
+    paddingHorizontal: Spacing.lg,
+  },
+  followStatNumber: {
+    fontSize: 18,
+    fontWeight: "700",
+    color: Colors.dark.text,
+  },
+  followStatLabel: {
+    fontSize: 13,
+    color: Colors.dark.textSecondary,
+    marginTop: 2,
+  },
+  followStatDivider: {
+    width: 1,
+    height: 30,
+    backgroundColor: Colors.dark.border,
+  },
+  followButton: {
+    backgroundColor: Colors.dark.primary,
+    paddingVertical: Spacing.sm,
+    paddingHorizontal: Spacing.xl,
+    borderRadius: BorderRadius.md,
+    marginTop: Spacing.sm,
+    minWidth: 120,
+    alignItems: "center",
+  },
+  followButtonFollowing: {
+    backgroundColor: "transparent",
+    borderWidth: 1,
+    borderColor: Colors.dark.primary,
+  },
+  followButtonText: {
+    fontSize: 15,
+    fontWeight: "600",
+    color: Colors.dark.text,
+  },
+  followButtonTextFollowing: {
+    color: Colors.dark.primary,
   },
   bio: {
     fontSize: 15,

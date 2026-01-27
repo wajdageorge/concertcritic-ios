@@ -268,6 +268,12 @@ shared/
   - Removed photo UI from CreateReviewScreen and ReviewDetailScreen
   - Feature can be re-enabled once upload issues are resolved
 
+- January 2026: User Profile Follow Feature (v4.0.8)
+  - Added followers/following counts to UserProfileScreen
+  - Added Follow/Unfollow button when viewing other users' profiles
+  - Real-time follow status checking via API
+  - Centered create review button in tab bar
+
 ## User Preferences
 
 - Dark mode only (strict)
