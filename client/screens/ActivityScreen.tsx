@@ -285,11 +285,28 @@ export default function ActivityScreen() {
     </Animated.View>
   );
 
+  const handleReviewUserPress = (review: Review) => {
+    if (!review.user) return;
+    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+    
+    const userObj: User = {
+      id: review.user.id,
+      username: review.user.username,
+      displayName: review.user.displayName || review.user.username,
+      avatarUrl: review.user.avatarUrl,
+      bio: review.user.bio || "",
+      location: review.user.location || "",
+      createdAt: review.user.createdAt,
+    };
+    navigation.navigate("UserProfile", { user: userObj });
+  };
+
   const renderItem = ({ item, index }: { item: Review; index: number }) => (
     <Animated.View entering={FadeInDown.delay(index * 50).springify()}>
       <ReviewCard
         review={item}
         onPress={() => handleReviewPress(item)}
+        onUserPress={() => handleReviewUserPress(item)}
         onLikePress={() => handleLike(item.id)}
         showDeleteButton={item.userId === user?.id}
         onDeletePress={() => handleDelete(item.id)}
