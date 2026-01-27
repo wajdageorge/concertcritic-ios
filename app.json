@@ -2,7 +2,7 @@
   "expo": {
     "name": "ConcertCritic",
     "slug": "concertcritic",
-    "version": "4.0.8",
+    "version": "4.0.9",
     "orientation": "portrait",
     "icon": "./assets/images/icon.png",
     "scheme": "concertcritic",

@@ -274,6 +274,13 @@ shared/
   - Real-time follow status checking via API
   - Centered create review button in tab bar
 
+- January 2026: Social Navigation Features (v4.0.9)
+  - Clickable user profiles from activity tab review cards
+  - Clickable followers/following counts on profile screens
+  - New FollowListScreen showing followers or following users
+  - Friends tab now shows reviews from users you follow (not just your own)
+  - API endpoint for fetching reviews from followed users
+
 ## User Preferences
 
 - Dark mode only (strict)
