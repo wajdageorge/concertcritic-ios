@@ -281,6 +281,16 @@ shared/
   - Friends tab now shows reviews from users you follow (not just your own)
   - API endpoint for fetching reviews from followed users
 
+- January 2026: Event Details & Wishlist (v4.1.0)
+  - EventDetailScreen for upcoming concerts with full details
+  - Event descriptions with auto-generated fallback text
+  - "Get Tickets" button linking to Ticketmaster
+  - Bookmark/wishlist functionality for upcoming concerts only
+  - Bookmarks table in database with unique user-event constraint
+  - Bookmark API endpoints (create, delete, list, check status)
+  - Wishlist section on ProfileScreen showing up to 3 bookmarked events
+  - Tap wishlist item to view event details
+
 ## User Preferences
 
 - Dark mode only (strict)
