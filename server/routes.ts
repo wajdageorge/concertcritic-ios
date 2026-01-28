@@ -184,7 +184,7 @@ function transformSetlist(setlist: SetlistFmSetlist) {
 
 export async function registerRoutes(app: Express): Promise<Server> {
   app.get("/api/setlist/search", async (req, res) => {
-    const { artistName, page = "1", year } = req.query;
+    const { artistName, venueName, cityName, page = "1", year, stateCode, countryCode } = req.query;
 
     if (!artistName || typeof artistName !== "string") {
       return res.status(400).json({ error: "Artist name is required" });
@@ -200,8 +200,21 @@ export async function registerRoutes(app: Express): Promise<Server> {
       url.searchParams.set("artistName", artistName);
       url.searchParams.set("p", String(page));
       url.searchParams.set("sort", "eventDate");
+      
       if (year && typeof year === "string") {
         url.searchParams.set("year", year);
+      }
+      if (venueName && typeof venueName === "string") {
+        url.searchParams.set("venueName", venueName);
+      }
+      if (cityName && typeof cityName === "string") {
+        url.searchParams.set("cityName", cityName);
+      }
+      if (stateCode && typeof stateCode === "string") {
+        url.searchParams.set("stateCode", stateCode);
+      }
+      if (countryCode && typeof countryCode === "string") {
+        url.searchParams.set("countryCode", countryCode);
       }
 
       const response = await fetch(url.toString(), {
@@ -322,7 +335,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
   });
 
   app.get("/api/ticketmaster/events", async (req, res) => {
-    const { keyword, city, venueId, startDate, endDate, page = "0", size = "20" } = req.query;
+    const { keyword, city, venueId, startDate, endDate, stateCode, countryCode, radius, page = "0", size = "50" } = req.query;
 
     if (!TICKETMASTER_API_KEY) {
       console.error("TICKETMASTER_API_KEY not configured");
@@ -347,6 +360,19 @@ export async function registerRoutes(app: Express): Promise<Server> {
 
       if (venueId && typeof venueId === "string") {
         url.searchParams.set("venueId", venueId);
+      }
+
+      if (stateCode && typeof stateCode === "string") {
+        url.searchParams.set("stateCode", stateCode);
+      }
+
+      if (countryCode && typeof countryCode === "string") {
+        url.searchParams.set("countryCode", countryCode);
+      }
+
+      if (radius && typeof radius === "string") {
+        url.searchParams.set("radius", radius);
+        url.searchParams.set("unit", "miles");
       }
 
       if (startDate && typeof startDate === "string") {

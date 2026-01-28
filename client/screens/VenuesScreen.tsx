@@ -1,4 +1,4 @@
-import React, { useState, useCallback, useEffect } from "react";
+import React, { useState, useCallback, useEffect, useRef } from "react";
 import {
   View,
   FlatList,
@@ -23,6 +23,17 @@ import { Colors, Spacing, BorderRadius } from "@/constants/theme";
 import type { NativeStackNavigationProp } from "@react-navigation/native-stack";
 import type { RootStackParamList } from "@/navigation/RootStackNavigator";
 
+function useDebounce<T>(value: T, delay: number): T {
+  const [debouncedValue, setDebouncedValue] = useState(value);
+  
+  useEffect(() => {
+    const timer = setTimeout(() => setDebouncedValue(value), delay);
+    return () => clearTimeout(timer);
+  }, [value, delay]);
+  
+  return debouncedValue;
+}
+
 interface TicketmasterVenue {
   id: string;
   name: string;
@@ -46,11 +57,13 @@ export default function VenuesScreen() {
   const [venues, setVenues] = useState<TicketmasterVenue[]>([]);
   const [isLoading, setIsLoading] = useState(false);
   const [isRefreshing, setIsRefreshing] = useState(false);
-  const [cityQuery, setCityQuery] = useState("");
+  const [searchQuery, setSearchQuery] = useState("");
   const [hasSearched, setHasSearched] = useState(false);
+  
+  const debouncedQuery = useDebounce(searchQuery, 400);
 
-  const searchVenues = useCallback(async (city: string) => {
-    if (!city.trim()) {
+  const searchVenues = useCallback(async (query: string) => {
+    if (!query.trim()) {
       setVenues([]);
       setHasSearched(false);
       return;
@@ -61,7 +74,7 @@ export default function VenuesScreen() {
     
     try {
       const url = new URL("/api/ticketmaster/venues", getApiUrl());
-      url.searchParams.set("city", city);
+      url.searchParams.set("keyword", query);
       url.searchParams.set("size", "50");
       
       const response = await fetch(url.toString());
@@ -80,16 +93,20 @@ export default function VenuesScreen() {
       setIsRefreshing(false);
     }
   }, []);
-
-  const handleSearch = () => {
-    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
-    searchVenues(cityQuery);
-  };
+  
+  useEffect(() => {
+    if (debouncedQuery.trim()) {
+      searchVenues(debouncedQuery);
+    } else {
+      setVenues([]);
+      setHasSearched(false);
+    }
+  }, [debouncedQuery, searchVenues]);
 
   const handleRefresh = () => {
-    if (cityQuery.trim()) {
+    if (searchQuery.trim()) {
       setIsRefreshing(true);
-      searchVenues(cityQuery);
+      searchVenues(searchQuery);
     }
   };
 
@@ -145,8 +162,8 @@ export default function VenuesScreen() {
       return (
         <EmptyState
           image={require("../../assets/images/empty-venues.png")}
-          title="Search venues by city"
-          message="Enter a city name to discover music venues in that area"
+          title="Search venues"
+          message="Enter a city or venue name to discover music venues"
         />
       );
     }
@@ -155,7 +172,7 @@ export default function VenuesScreen() {
       <EmptyState
         image={require("../../assets/images/empty-venues.png")}
         title="No venues found"
-        message="Try searching for a different city"
+        message="Try a different search term"
       />
     );
   };
@@ -165,26 +182,31 @@ export default function VenuesScreen() {
       <View style={[styles.searchContainer, { top: headerHeight + Spacing.sm }]}>
         <View style={styles.searchBar}>
           <Feather
-            name="map-pin"
+            name="search"
             size={20}
             color={Colors.dark.textSecondary}
             style={styles.searchIcon}
           />
           <TextInput
             style={styles.searchInput}
-            placeholder="Search by city..."
+            placeholder="Search by city or venue name..."
             placeholderTextColor={Colors.dark.textSecondary}
-            value={cityQuery}
-            onChangeText={setCityQuery}
-            onSubmitEditing={handleSearch}
+            value={searchQuery}
+            onChangeText={setSearchQuery}
             returnKeyType="search"
             autoCapitalize="words"
             autoCorrect={false}
-            testID="input-venue-city"
+            testID="input-venue-search"
           />
-          <Pressable onPress={handleSearch} style={styles.searchButton} testID="button-venue-search">
-            <Feather name="search" size={20} color={Colors.dark.primary} />
-          </Pressable>
+          {searchQuery.length > 0 ? (
+            <Pressable 
+              onPress={() => setSearchQuery("")} 
+              style={styles.searchButton} 
+              testID="button-venue-clear"
+            >
+              <Feather name="x" size={20} color={Colors.dark.textSecondary} />
+            </Pressable>
+          ) : null}
         </View>
       </View>
 
