@@ -1,4 +1,4 @@
-import React, { useState, useCallback, useEffect } from "react";
+import React, { useState, useCallback, useEffect, useRef } from "react";
 import {
   View,
   FlatList,
@@ -27,6 +27,17 @@ import type { ConcertEvent, UpcomingEvent } from "@/types";
 import type { NativeStackNavigationProp } from "@react-navigation/native-stack";
 import type { RootStackParamList } from "@/navigation/RootStackNavigator";
 
+function useDebounce<T>(value: T, delay: number): T {
+  const [debouncedValue, setDebouncedValue] = useState(value);
+  
+  useEffect(() => {
+    const timer = setTimeout(() => setDebouncedValue(value), delay);
+    return () => clearTimeout(timer);
+  }, [value, delay]);
+  
+  return debouncedValue;
+}
+
 export default function DiscoverScreen() {
   const navigation = useNavigation<NativeStackNavigationProp<RootStackParamList>>();
   const headerHeight = useHeaderHeight();
@@ -42,6 +53,8 @@ export default function DiscoverScreen() {
   const [hasSearched, setHasSearched] = useState(false);
   const [showFilterModal, setShowFilterModal] = useState(false);
   const [filters, setFilters] = useState<FilterValues>({});
+  
+  const debouncedSearchQuery = useDebounce(searchQuery, 400);
 
   const activeFilterCount = Object.values(filters).filter(Boolean).length;
 
@@ -125,9 +138,11 @@ export default function DiscoverScreen() {
 
   useEffect(() => {
     if (searchType === 0) {
-      fetchUpcomingEvents(undefined, filters);
+      fetchUpcomingEvents(debouncedSearchQuery || undefined, filters);
+    } else if (debouncedSearchQuery.trim()) {
+      searchPastConcerts(debouncedSearchQuery, filters);
     }
-  }, [searchType, filters]);
+  }, [searchType, filters, debouncedSearchQuery, fetchUpcomingEvents, searchPastConcerts]);
 
   const handleSearch = () => {
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);

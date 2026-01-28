@@ -1,4 +1,4 @@
-import React, { useState, useMemo } from "react";
+import React, { useState, useMemo, useEffect, useCallback } from "react";
 import {
   View,
   StyleSheet,
@@ -31,6 +31,17 @@ import { Colors, Spacing, BorderRadius } from "@/constants/theme";
 import type { ConcertEvent, Review, RatingBreakdown } from "@/types";
 import type { NativeStackNavigationProp } from "@react-navigation/native-stack";
 import type { RootStackParamList } from "@/navigation/RootStackNavigator";
+
+function useDebounce<T>(value: T, delay: number): T {
+  const [debouncedValue, setDebouncedValue] = useState(value);
+  
+  useEffect(() => {
+    const timer = setTimeout(() => setDebouncedValue(value), delay);
+    return () => clearTimeout(timer);
+  }, [value, delay]);
+  
+  return debouncedValue;
+}
 
 type CreateReviewRouteProp = RouteProp<RootStackParamList, "CreateReview">;
 
@@ -71,12 +82,16 @@ export default function CreateReviewScreen() {
     route.params?.concert || null
   );
   const [searchQuery, setSearchQuery] = useState("");
+  const [cityFilter, setCityFilter] = useState("");
   const [searchResults, setSearchResults] = useState<ConcertEvent[]>([]);
   const [isSearching, setIsSearching] = useState(false);
   const [selectedYear, setSelectedYear] = useState<number | null>(null);
   const [showYearPicker, setShowYearPicker] = useState(false);
   const [selectedDate, setSelectedDate] = useState<Date | undefined>(undefined);
   const [showDatePicker, setShowDatePicker] = useState(false);
+  
+  const debouncedSearchQuery = useDebounce(searchQuery, 400);
+  const debouncedCityFilter = useDebounce(cityFilter, 400);
 
   const currentYear = new Date().getFullYear();
   const years = Array.from({ length: 30 }, (_, i) => currentYear - i);
@@ -120,7 +135,7 @@ export default function CreateReviewScreen() {
     }
   }, [ratings.performance, ratings.soundQuality, ratings.venue, ratings.valueForMoney]);
 
-  const searchConcerts = async (query: string, year?: number | null) => {
+  const searchConcerts = useCallback(async (query: string, year?: number | null, city?: string) => {
     if (!query.trim()) {
       setSearchResults([]);
       return;
@@ -132,6 +147,9 @@ export default function CreateReviewScreen() {
       url.searchParams.set("artistName", query);
       if (year) {
         url.searchParams.set("year", String(year));
+      }
+      if (city?.trim()) {
+        url.searchParams.set("cityName", city);
       }
 
       const response = await fetch(url.toString());
@@ -148,14 +166,19 @@ export default function CreateReviewScreen() {
         if (year) {
           filtered = filtered.filter(c => new Date(c.date).getFullYear() === year);
         }
+        if (city?.trim()) {
+          filtered = filtered.filter(c => 
+            c.city?.toLowerCase().includes(city.toLowerCase())
+          );
+        }
         setSearchResults(filtered);
       }
     } catch (error) {
       console.error("Search failed:", error);
       let filtered = MOCK_CONCERTS.filter(
         (c) =>
-          c.artistName.toLowerCase().includes(searchQuery.toLowerCase()) ||
-          c.venueName.toLowerCase().includes(searchQuery.toLowerCase())
+          c.artistName.toLowerCase().includes(query.toLowerCase()) ||
+          c.venueName.toLowerCase().includes(query.toLowerCase())
       );
       if (year) {
         filtered = filtered.filter(c => new Date(c.date).getFullYear() === year);
@@ -164,7 +187,15 @@ export default function CreateReviewScreen() {
     } finally {
       setIsSearching(false);
     }
-  };
+  }, []);
+  
+  useEffect(() => {
+    if (debouncedSearchQuery.trim()) {
+      searchConcerts(debouncedSearchQuery, selectedYear, debouncedCityFilter);
+    } else {
+      setSearchResults([]);
+    }
+  }, [debouncedSearchQuery, debouncedCityFilter, selectedYear, searchConcerts]);
 
   React.useLayoutEffect(() => {
     navigation.setOptions({
@@ -289,16 +320,36 @@ export default function CreateReviewScreen() {
               placeholder="Search by artist name..."
               placeholderTextColor={Colors.dark.textSecondary}
               value={searchQuery}
-              onChangeText={(text) => {
-                setSearchQuery(text);
-                searchConcerts(text, selectedYear);
-              }}
+              onChangeText={setSearchQuery}
               autoCapitalize="none"
               autoCorrect={false}
               testID="input-concert-search"
             />
             {isSearching ? (
               <ActivityIndicator size="small" color={Colors.dark.primary} />
+            ) : null}
+          </View>
+          <View style={styles.searchBar}>
+            <Feather
+              name="map-pin"
+              size={20}
+              color={Colors.dark.textSecondary}
+              style={styles.searchIcon}
+            />
+            <TextInput
+              style={styles.searchInput}
+              placeholder="Filter by city (optional)..."
+              placeholderTextColor={Colors.dark.textSecondary}
+              value={cityFilter}
+              onChangeText={setCityFilter}
+              autoCapitalize="words"
+              autoCorrect={false}
+              testID="input-city-filter"
+            />
+            {cityFilter.length > 0 ? (
+              <Pressable onPress={() => setCityFilter("")} hitSlop={8}>
+                <Feather name="x" size={18} color={Colors.dark.textSecondary} />
+              </Pressable>
             ) : null}
           </View>
           <View style={styles.filterRow}>
@@ -325,9 +376,6 @@ export default function CreateReviewScreen() {
                   Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
                   setSelectedDate(undefined);
                   setSelectedYear(null);
-                  if (searchQuery.trim()) {
-                    searchConcerts(searchQuery, null);
-                  }
                 }}
                 hitSlop={{ top: 12, bottom: 12, left: 12, right: 12 }}
                 testID="button-clear-date"
@@ -355,10 +403,9 @@ export default function CreateReviewScreen() {
                     <Pressable 
                       onPress={() => {
                         setShowDatePicker(false);
-                        if (selectedDate && searchQuery.trim()) {
+                        if (selectedDate) {
                           const year = selectedDate.getFullYear();
                           setSelectedYear(year);
-                          searchConcerts(searchQuery, year);
                         }
                       }}
                     >
@@ -418,7 +465,7 @@ export default function CreateReviewScreen() {
           )}
           keyExtractor={(item) => item.id}
           contentContainerStyle={{
-            paddingTop: headerHeight + Spacing["4xl"] + 80,
+            paddingTop: headerHeight + Spacing["4xl"] + 140,
             paddingBottom: insets.bottom + Spacing.xl,
             paddingHorizontal: Spacing.lg,
           }}
