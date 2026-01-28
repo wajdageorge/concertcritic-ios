@@ -291,6 +291,14 @@ shared/
   - Wishlist section on ProfileScreen showing up to 3 bookmarked events
   - Tap wishlist item to view event details
 
+- January 2026: Comprehensive Search Improvements (v4.1.1)
+  - All search inputs now use 400ms debounce for auto-search
+  - VenuesScreen: Keyword search for city OR venue name, clear button, 50 results
+  - CreateReviewScreen: Artist search with additional city filter input
+  - DiscoverScreen: Auto-search on typing for both upcoming and past concerts
+  - Backend API improvements: Ticketmaster radius/geo-location support, setlist.fm cityName/venueName filters
+  - Default result size increased to 50 for all search endpoints
+
 ## User Preferences
 
 - Dark mode only (strict)
