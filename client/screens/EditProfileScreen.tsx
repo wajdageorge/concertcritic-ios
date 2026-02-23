@@ -6,7 +6,6 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { Feather } from "@expo/vector-icons";
 import * as Haptics from "expo-haptics";
 import * as ImagePicker from "expo-image-picker";
-import * as FileSystem from "expo-file-system";
 import { Image } from "expo-image";
 import { KeyboardAwareScrollViewCompat } from "@/components/KeyboardAwareScrollViewCompat";
 import { ThemedText } from "@/components/ThemedText";
@@ -80,20 +79,21 @@ export default function EditProfileScreen() {
         const data = await uploadResponse.json();
         setAvatarUrl(data.url);
       } else {
-        const uploadResult = await FileSystem.uploadAsync(
-          `${getApiUrl()}/api/upload`,
-          asset.uri,
-          {
-            uploadType: 1,
-            fieldName: "file",
-            mimeType: asset.mimeType || "image/jpeg",
-          }
-        );
+        const formData = new FormData();
+        const fileName = asset.uri.split("/").pop() || "avatar.jpg";
+        formData.append("file", {
+          uri: asset.uri,
+          type: asset.mimeType || "image/jpeg",
+          name: fileName,
+        } as any);
 
-        if (uploadResult.status < 200 || uploadResult.status >= 300) {
-          throw new Error("Upload failed");
-        }
-        const data = JSON.parse(uploadResult.body);
+        const uploadResponse = await fetch(`${getApiUrl()}/api/upload`, {
+          method: "POST",
+          body: formData,
+        });
+
+        if (!uploadResponse.ok) throw new Error("Upload failed");
+        const data = await uploadResponse.json();
         setAvatarUrl(data.url);
       }
 
