@@ -6,6 +6,7 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { Feather } from "@expo/vector-icons";
 import * as Haptics from "expo-haptics";
 import * as ImagePicker from "expo-image-picker";
+import * as FileSystem from "expo-file-system";
 import { Image } from "expo-image";
 import { KeyboardAwareScrollViewCompat } from "@/components/KeyboardAwareScrollViewCompat";
 import { ThemedText } from "@/components/ThemedText";
@@ -63,29 +64,39 @@ export default function EditProfileScreen() {
     setIsUploading(true);
     try {
       const asset = result.assets[0];
-      const formData = new FormData();
 
       if (Platform.OS === "web") {
+        const formData = new FormData();
         const response = await fetch(asset.uri);
         const blob = await response.blob();
         formData.append("file", blob, "avatar.jpg");
+
+        const uploadResponse = await fetch(`${getApiUrl()}/api/upload`, {
+          method: "POST",
+          body: formData,
+        });
+
+        if (!uploadResponse.ok) throw new Error("Upload failed");
+        const data = await uploadResponse.json();
+        setAvatarUrl(data.url);
       } else {
-        const { File } = await import("expo-file-system");
-        const file = new File(asset.uri);
-        formData.append("file", file as any);
+        const uploadResult = await FileSystem.uploadAsync(
+          `${getApiUrl()}/api/upload`,
+          asset.uri,
+          {
+            uploadType: FileSystem.FileSystemUploadType.MULTIPART,
+            fieldName: "file",
+            mimeType: asset.mimeType || "image/jpeg",
+          }
+        );
+
+        if (uploadResult.status < 200 || uploadResult.status >= 300) {
+          throw new Error("Upload failed");
+        }
+        const data = JSON.parse(uploadResult.body);
+        setAvatarUrl(data.url);
       }
 
-      const uploadResponse = await fetch(`${getApiUrl()}/api/upload`, {
-        method: "POST",
-        body: formData,
-      });
-
-      if (!uploadResponse.ok) {
-        throw new Error("Upload failed");
-      }
-
-      const data = await uploadResponse.json();
-      setAvatarUrl(data.url);
       Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
     } catch (error) {
       console.error("Failed to upload photo:", error);
