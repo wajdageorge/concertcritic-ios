@@ -578,6 +578,7 @@ const styles = StyleSheet.create({
     backgroundColor: Colors.dark.backgroundSecondary,
     alignItems: "center",
     justifyContent: "center",
+    marginBottom: Spacing.lg,
   },
   displayName: {
     fontSize: 24,

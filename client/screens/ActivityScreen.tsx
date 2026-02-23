@@ -273,7 +273,7 @@ export default function ActivityScreen() {
     navigation.navigate("UserProfile", { user: userObj });
   };
 
-  const filteredReviews = feedType === 1 ? friendsReviews : globalReviews;
+  const filteredReviews = feedType === 0 ? friendsReviews : globalReviews;
 
   const renderUserItem = ({ item, index }: { item: UserSearchResult; index: number }) => (
     <Animated.View entering={FadeInDown.delay(index * 30).springify()}>
@@ -332,11 +332,11 @@ export default function ActivityScreen() {
   const renderEmptyState = () => (
     <EmptyState
       image={require("../../assets/images/empty-feed.png")}
-      title={feedType === 0 ? "No activity yet" : "No friends yet"}
+      title={feedType === 0 ? "No friends yet" : "No activity yet"}
       message={
         feedType === 0
-          ? "Be the first to share a concert experience!"
-          : "Follow some friends to see their reviews here"
+          ? "Follow some friends to see their reviews here"
+          : "Be the first to share a concert experience!"
       }
     />
   );
@@ -382,7 +382,7 @@ export default function ActivityScreen() {
           ) : (
             <View style={styles.segmentedControlContainer}>
               <SegmentedControl
-                segments={["Global", "Friends"]}
+                segments={["Friends", "Global"]}
                 selectedIndex={feedType}
                 onChange={setFeedType}
               />
