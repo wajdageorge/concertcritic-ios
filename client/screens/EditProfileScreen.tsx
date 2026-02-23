@@ -46,7 +46,7 @@ export default function EditProfileScreen() {
         </Pressable>
       ),
     });
-  }, [navigation, isSaving, displayName, bio, location]);
+  }, [navigation, isSaving, displayName, bio, location, avatarUrl]);
 
   const handlePickPhoto = async () => {
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
