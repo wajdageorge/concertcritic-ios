@@ -84,7 +84,7 @@ export default function EditProfileScreen() {
           `${getApiUrl()}/api/upload`,
           asset.uri,
           {
-            uploadType: FileSystem.FileSystemUploadType.MULTIPART,
+            uploadType: 1,
             fieldName: "file",
             mimeType: asset.mimeType || "image/jpeg",
           }
