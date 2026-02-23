@@ -4,6 +4,7 @@ import multer from "multer";
 import path from "path";
 import fs from "fs";
 import { storage } from "./storage";
+import { pool } from "./db";
 
 const uploadDir = path.join(process.cwd(), "uploads");
 if (!fs.existsSync(uploadDir)) {
@@ -183,6 +184,10 @@ function transformSetlist(setlist: SetlistFmSetlist) {
 }
 
 export async function registerRoutes(app: Express): Promise<Server> {
+  pool.query("CREATE EXTENSION IF NOT EXISTS pg_trgm").catch((err) => {
+    console.warn("Could not enable pg_trgm extension:", err.message);
+  });
+
   app.get("/api/setlist/search", async (req, res) => {
     const { artistName, venueName, cityName, page = "1", year, stateCode, countryCode } = req.query;
 

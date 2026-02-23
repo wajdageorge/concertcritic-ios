@@ -1,0 +1,22 @@
+Part 1: Bug Fixes & Refinements
+1. Profile Photo Upload & Display
+Goal: Allow users to reliably upload and display a profile picture.
+• Frontend (Expo): Implement expo-image-picker to allow users to select an image from their camera roll. Compress the image before upload.
+• Backend: Create a POST /api/users/profile-photo endpoint. If using a local Replit filesystem for MVP, save the file using multer and serve statically. If using cloud storage, upload and return the URL.
+• Database: Update the users.avatar_url column with the new image URI and return the updated user object to refresh the global frontend state.
+2. Concert Venue Ratings Aggregation
+Goal: Map individual reviews to venues and display the true average rating on the Venue Details page.
+• Database/Backend: Create an endpoint GET /api/venues/:tmVenueId/stats. Run an aggregate SQL query: SELECT AVG(rating) as average_rating, COUNT(*) as review_count FROM reviews WHERE tm_venue_id = $1.
+• Frontend: On the Venue screen (accessed from the Venues tab), fetch this endpoint. Display the aggregated average out of 5 stars (e.g., "★ 4.6 (120 reviews)"). If review_count is 0, display "N/A".
+3. Dynamic Broad Search (Fuzzy Search)
+Goal: Ensure the app search is forgiving (e.g., typing "Taylr" still finds "Taylor Swift").
+• Backend: Update all search endpoints (/api/users/search, /api/reviews/search) to use fuzzy matching instead of exact string matches.
+• SQL Implementation: Use PostgreSQL's ILIKE '%query%' for basic partial matching. For advanced fuzzy search, implement the pg_trgm extension and order by similarity (ORDER BY similarity(column, query) DESC). If using Prisma, use contains: query, mode: 'insensitive'.
+4. Activity Tab Reorganization (Friends vs. Global)
+Goal: Split the Activity feed into two distinct views, prioritizing social connections.
+• Frontend: Implement a Segmented Control or Top Tab Navigator on the Activity Screen.
+• Left Tab (Default): "Friends" / "Following"
+• Right Tab: "Global"
+• Backend: Modify the feed endpoint to accept a query parameter: GET /api/reviews/feed?type=friends vs ?type=global.
+• friends query: SELECT * FROM reviews WHERE user_id IN (SELECT following_id FROM follows WHERE follower_id = {current_user}).
+• global query: SELECT * FROM reviews ORDER BY created_at DESC LIMIT 50.

@@ -1,5 +1,5 @@
-import React, { useState, useCallback, useMemo } from "react";
-import { View, FlatList, StyleSheet, TextInput } from "react-native";
+import React, { useState, useCallback, useRef, useEffect } from "react";
+import { View, FlatList, StyleSheet, TextInput, ActivityIndicator } from "react-native";
 import { useNavigation } from "@react-navigation/native";
 import { useHeaderHeight } from "@react-navigation/elements";
 import { useBottomTabBarHeight } from "@react-navigation/bottom-tabs";
@@ -12,7 +12,7 @@ import { ConcertEventCard } from "@/components/ConcertEventCard";
 import { UserSearchCard } from "@/components/UserSearchCard";
 import { EmptyState } from "@/components/EmptyState";
 import { SkeletonLoader } from "@/components/SkeletonLoader";
-import { MOCK_CONCERTS, SAMPLE_REVIEWS } from "@/lib/storage";
+import { getApiUrl } from "@/lib/query-client";
 import { Colors, Spacing, BorderRadius } from "@/constants/theme";
 import type { ConcertEvent, User } from "@/types";
 import type { NativeStackNavigationProp } from "@react-navigation/native-stack";
@@ -26,42 +26,98 @@ export default function SearchScreen() {
 
   const [searchTab, setSearchTab] = useState(0);
   const [searchQuery, setSearchQuery] = useState("");
-  const [isSearching, setIsSearching] = useState(false);
+  const [debouncedQuery, setDebouncedQuery] = useState("");
 
-  const mockUsers: User[] = useMemo(() => {
-    return SAMPLE_REVIEWS.map((r) => r.user).filter(
-      (u): u is User => u !== undefined
-    );
-  }, []);
+  const [users, setUsers] = useState<User[]>([]);
+  const [concerts, setConcerts] = useState<ConcertEvent[]>([]);
+  const [isSearchingUsers, setIsSearchingUsers] = useState(false);
+  const [isSearchingConcerts, setIsSearchingConcerts] = useState(false);
+
+  const debounceTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   const handleSearch = useCallback((text: string) => {
     setSearchQuery(text);
-    if (text.length > 0) {
-      setIsSearching(true);
-      setTimeout(() => setIsSearching(false), 300);
+    if (debounceTimer.current) {
+      clearTimeout(debounceTimer.current);
     }
+    debounceTimer.current = setTimeout(() => {
+      setDebouncedQuery(text.trim());
+    }, 400);
   }, []);
 
-  const filteredConcerts = useMemo(() => {
-    if (!searchQuery) return MOCK_CONCERTS;
-    const query = searchQuery.toLowerCase();
-    return MOCK_CONCERTS.filter(
-      (c) =>
-        c.artistName.toLowerCase().includes(query) ||
-        c.venueName.toLowerCase().includes(query) ||
-        c.city?.toLowerCase().includes(query)
-    );
-  }, [searchQuery]);
+  useEffect(() => {
+    return () => {
+      if (debounceTimer.current) {
+        clearTimeout(debounceTimer.current);
+      }
+    };
+  }, []);
 
-  const filteredUsers = useMemo(() => {
-    if (!searchQuery) return mockUsers;
-    const query = searchQuery.toLowerCase();
-    return mockUsers.filter(
-      (u) =>
-        u.username.toLowerCase().includes(query) ||
-        u.displayName.toLowerCase().includes(query)
-    );
-  }, [searchQuery, mockUsers]);
+  useEffect(() => {
+    if (!debouncedQuery) {
+      setUsers([]);
+      setConcerts([]);
+      return;
+    }
+
+    if (searchTab === 1) {
+      fetchUsers(debouncedQuery);
+    } else {
+      fetchConcerts(debouncedQuery);
+    }
+  }, [debouncedQuery, searchTab]);
+
+  const fetchUsers = async (query: string) => {
+    setIsSearchingUsers(true);
+    try {
+      const baseUrl = getApiUrl();
+      const url = new URL("/api/users/search", baseUrl);
+      url.searchParams.set("q", query);
+      const res = await fetch(url.toString(), { credentials: "include" });
+      if (res.ok) {
+        const data = await res.json();
+        setUsers(data.users || []);
+      } else {
+        setUsers([]);
+      }
+    } catch {
+      setUsers([]);
+    } finally {
+      setIsSearchingUsers(false);
+    }
+  };
+
+  const fetchConcerts = async (query: string) => {
+    setIsSearchingConcerts(true);
+    try {
+      const baseUrl = getApiUrl();
+      const url = new URL("/api/setlist/search", baseUrl);
+      url.searchParams.set("artistName", query);
+      const res = await fetch(url.toString(), { credentials: "include" });
+      if (res.ok) {
+        const data = await res.json();
+        const mapped: ConcertEvent[] = (data.setlists || []).map((s: any) => ({
+          id: s.id,
+          artistName: s.artistName,
+          venueName: s.venueName,
+          date: s.date,
+          city: s.city,
+          setlistId: s.setlistId || s.id,
+          tourName: s.tourName,
+        }));
+        setConcerts(mapped);
+      } else {
+        setConcerts([]);
+      }
+    } catch {
+      setConcerts([]);
+    } finally {
+      setIsSearchingConcerts(false);
+    }
+  };
+
+  const isSearching = searchTab === 0 ? isSearchingConcerts : isSearchingUsers;
+  const hasQuery = debouncedQuery.length > 0;
 
   const handleConcertPress = (concert: ConcertEvent) => {
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
@@ -91,21 +147,43 @@ export default function SearchScreen() {
     </Animated.View>
   );
 
-  const renderConcertsEmpty = () => (
-    <EmptyState
-      image={require("../../assets/images/empty-concerts.png")}
-      title="No concerts found"
-      message="Try searching for a different artist or venue"
-    />
-  );
+  const renderConcertsEmpty = () => {
+    if (!hasQuery) {
+      return (
+        <EmptyState
+          image={require("../../assets/images/empty-search.png")}
+          title="Search for concerts"
+          message="Enter an artist name to find past concerts and setlists"
+        />
+      );
+    }
+    return (
+      <EmptyState
+        image={require("../../assets/images/empty-concerts.png")}
+        title="No concerts found"
+        message="Try searching for a different artist or venue"
+      />
+    );
+  };
 
-  const renderUsersEmpty = () => (
-    <EmptyState
-      image={require("../../assets/images/empty-users.png")}
-      title="No users found"
-      message="Try searching for a different username"
-    />
-  );
+  const renderUsersEmpty = () => {
+    if (!hasQuery) {
+      return (
+        <EmptyState
+          image={require("../../assets/images/empty-users.png")}
+          title="Search for users"
+          message="Find other concert-goers to follow"
+        />
+      );
+    }
+    return (
+      <EmptyState
+        image={require("../../assets/images/empty-users.png")}
+        title="No users found"
+        message="Try searching for a different username"
+      />
+    );
+  };
 
   return (
     <View style={[styles.container, { backgroundColor: Colors.dark.backgroundRoot }]}>
@@ -120,7 +198,7 @@ export default function SearchScreen() {
           <TextInput
             style={styles.searchInput}
             placeholder={
-              searchTab === 0 ? "Search concerts..." : "Search users..."
+              searchTab === 0 ? "Search concerts by artist..." : "Search users..."
             }
             placeholderTextColor={Colors.dark.textSecondary}
             value={searchQuery}
@@ -135,7 +213,12 @@ export default function SearchScreen() {
               name="x"
               size={20}
               color={Colors.dark.textSecondary}
-              onPress={() => setSearchQuery("")}
+              onPress={() => {
+                setSearchQuery("");
+                setDebouncedQuery("");
+                setUsers([]);
+                setConcerts([]);
+              }}
               style={styles.clearIcon}
             />
           ) : null}
@@ -167,7 +250,7 @@ export default function SearchScreen() {
         </View>
       ) : searchTab === 0 ? (
         <FlatList
-          data={filteredConcerts}
+          data={concerts}
           renderItem={renderConcertItem}
           keyExtractor={(item) => item.id}
           contentContainerStyle={{
@@ -183,7 +266,7 @@ export default function SearchScreen() {
         />
       ) : (
         <FlatList
-          data={filteredUsers}
+          data={users}
           renderItem={renderUserItem}
           keyExtractor={(item) => item.id}
           contentContainerStyle={{

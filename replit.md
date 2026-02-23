@@ -299,6 +299,13 @@ shared/
   - Backend API improvements: Ticketmaster radius/geo-location support, setlist.fm cityName/venueName filters
   - Default result size increased to 50 for all search endpoints
 
+- February 2026: Bug Fixes & Refinements (v4.1.2)
+  - Profile photo upload: expo-image-picker in EditProfileScreen, uploads to /api/upload, displays on ProfileScreen
+  - SearchScreen wired to real API data (removed mock data), users search via /api/users/search, concerts via /api/setlist/search
+  - Fuzzy search with pg_trgm extension: user search now tolerates typos (similarity > 0.2) and ranks by relevance
+  - Activity tab Friends/Global already implemented (confirmed working)
+  - Venue ratings aggregation already implemented (confirmed working)
+
 ## User Preferences
 
 - Dark mode only (strict)
