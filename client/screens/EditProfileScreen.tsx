@@ -1,18 +1,15 @@
 import React, { useState } from "react";
-import { View, StyleSheet, ActivityIndicator, Pressable, Platform } from "react-native";
+import { View, StyleSheet, ActivityIndicator, Pressable } from "react-native";
 import { useNavigation } from "@react-navigation/native";
 import { useHeaderHeight } from "@react-navigation/elements";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { Feather } from "@expo/vector-icons";
 import * as Haptics from "expo-haptics";
-import * as ImagePicker from "expo-image-picker";
-import { Image } from "expo-image";
 import { KeyboardAwareScrollViewCompat } from "@/components/KeyboardAwareScrollViewCompat";
 import { ThemedText } from "@/components/ThemedText";
 import { Input } from "@/components/Input";
 import { useAuth } from "@/context/AuthContext";
-import { getApiUrl } from "@/lib/query-client";
-import { Colors, Spacing, BorderRadius } from "@/constants/theme";
+import { Colors, Spacing } from "@/constants/theme";
 import type { NativeStackNavigationProp } from "@react-navigation/native-stack";
 import type { RootStackParamList } from "@/navigation/RootStackNavigator";
 
@@ -25,8 +22,6 @@ export default function EditProfileScreen() {
   const [displayName, setDisplayName] = useState(user?.displayName || "");
   const [bio, setBio] = useState(user?.bio || "");
   const [location, setLocation] = useState(user?.location || "");
-  const [avatarUrl, setAvatarUrl] = useState(user?.avatarUrl || "");
-  const [isUploading, setIsUploading] = useState(false);
   const [isSaving, setIsSaving] = useState(false);
 
   React.useLayoutEffect(() => {
@@ -46,65 +41,7 @@ export default function EditProfileScreen() {
         </Pressable>
       ),
     });
-  }, [navigation, isSaving, displayName, bio, location, avatarUrl]);
-
-  const handlePickPhoto = async () => {
-    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
-
-    const result = await ImagePicker.launchImageLibraryAsync({
-      mediaTypes: ["images"],
-      allowsEditing: true,
-      aspect: [1, 1],
-      quality: 0.8,
-    });
-
-    if (result.canceled || !result.assets?.[0]) return;
-
-    setIsUploading(true);
-    try {
-      const asset = result.assets[0];
-
-      if (Platform.OS === "web") {
-        const formData = new FormData();
-        const response = await fetch(asset.uri);
-        const blob = await response.blob();
-        formData.append("file", blob, "avatar.jpg");
-
-        const uploadResponse = await fetch(`${getApiUrl()}/api/upload`, {
-          method: "POST",
-          body: formData,
-        });
-
-        if (!uploadResponse.ok) throw new Error("Upload failed");
-        const data = await uploadResponse.json();
-        setAvatarUrl(data.url);
-      } else {
-        const formData = new FormData();
-        const fileName = asset.uri.split("/").pop() || "avatar.jpg";
-        formData.append("file", {
-          uri: asset.uri,
-          type: asset.mimeType || "image/jpeg",
-          name: fileName,
-        } as any);
-
-        const uploadResponse = await fetch(`${getApiUrl()}/api/upload`, {
-          method: "POST",
-          body: formData,
-        });
-
-        if (!uploadResponse.ok) throw new Error("Upload failed");
-        const data = await uploadResponse.json();
-        setAvatarUrl(data.url);
-      }
-
-      Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
-    } catch (error) {
-      console.error("Failed to upload photo:", error);
-      Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error);
-    } finally {
-      setIsUploading(false);
-    }
-  };
+  }, [navigation, isSaving, displayName, bio, location]);
 
   const handleSave = async () => {
     if (!displayName.trim()) {
@@ -120,7 +57,6 @@ export default function EditProfileScreen() {
         displayName: displayName.trim(),
         bio: bio.trim(),
         location: location.trim(),
-        avatarUrl: avatarUrl || undefined,
       });
       Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
       navigation.goBack();
@@ -142,33 +78,9 @@ export default function EditProfileScreen() {
       }}
     >
       <View style={styles.avatarSection}>
-        <Pressable onPress={handlePickPhoto} disabled={isUploading} testID="button-change-photo">
-          {avatarUrl ? (
-            <View style={styles.avatarContainer}>
-              <Image source={{ uri: avatarUrl }} style={styles.avatar} contentFit="cover" />
-              <View style={styles.avatarOverlay}>
-                {isUploading ? (
-                  <ActivityIndicator color="#FFFFFF" size="small" />
-                ) : (
-                  <Feather name="camera" size={20} color="#FFFFFF" />
-                )}
-              </View>
-            </View>
-          ) : (
-            <View style={styles.avatarPlaceholder}>
-              {isUploading ? (
-                <ActivityIndicator color={Colors.dark.textSecondary} size="small" />
-              ) : (
-                <Feather name="camera" size={32} color={Colors.dark.textSecondary} />
-              )}
-            </View>
-          )}
-        </Pressable>
-        <Pressable onPress={handlePickPhoto} disabled={isUploading} hitSlop={8}>
-          <ThemedText style={styles.changePhotoText}>
-            {isUploading ? "Uploading..." : "Change Photo"}
-          </ThemedText>
-        </Pressable>
+        <View style={styles.avatarPlaceholder}>
+          <Feather name="user" size={32} color={Colors.dark.textSecondary} />
+        </View>
       </View>
 
       <Input
@@ -211,27 +123,6 @@ const styles = StyleSheet.create({
     alignItems: "center",
     marginBottom: Spacing.xl,
   },
-  avatarContainer: {
-    width: 100,
-    height: 100,
-    borderRadius: 50,
-    backgroundColor: Colors.dark.backgroundSecondary,
-    overflow: "hidden",
-  },
-  avatar: {
-    width: "100%",
-    height: "100%",
-  },
-  avatarOverlay: {
-    position: "absolute",
-    bottom: 0,
-    left: 0,
-    right: 0,
-    height: 32,
-    backgroundColor: "rgba(0,0,0,0.5)",
-    alignItems: "center",
-    justifyContent: "center",
-  },
   avatarPlaceholder: {
     width: 100,
     height: 100,
@@ -239,12 +130,6 @@ const styles = StyleSheet.create({
     backgroundColor: Colors.dark.backgroundSecondary,
     alignItems: "center",
     justifyContent: "center",
-  },
-  changePhotoText: {
-    fontSize: 14,
-    fontWeight: "600",
-    color: Colors.dark.primary,
-    marginTop: Spacing.sm,
   },
   cancelButton: {
     fontSize: 16,

@@ -15,7 +15,6 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { Feather } from "@expo/vector-icons";
 import * as Haptics from "expo-haptics";
 import Animated, { FadeInDown } from "react-native-reanimated";
-import { Image } from "expo-image";
 import { ReviewCard } from "@/components/ReviewCard";
 import { EmptyState } from "@/components/EmptyState";
 import { SkeletonLoader } from "@/components/SkeletonLoader";
@@ -253,15 +252,9 @@ export default function ProfileScreen() {
   const renderHeader = () => {
     return (
     <View style={styles.profileHeader}>
-      {user?.avatarUrl ? (
-          <View style={styles.avatarContainer}>
-            <Image source={{ uri: user.avatarUrl }} style={styles.avatar} contentFit="cover" />
-          </View>
-        ) : (
-          <View style={styles.avatarPlaceholder}>
-            <Feather name="user" size={48} color={Colors.dark.textSecondary} />
-          </View>
-        )}
+      <View style={styles.avatarPlaceholder}>
+        <Feather name="user" size={48} color={Colors.dark.textSecondary} />
+      </View>
 
       <ThemedText style={styles.displayName}>
         {user?.displayName || "Anonymous"}
@@ -558,18 +551,6 @@ const styles = StyleSheet.create({
   profileHeader: {
     alignItems: "center",
     marginBottom: Spacing.xl,
-  },
-  avatarContainer: {
-    width: 100,
-    height: 100,
-    borderRadius: 50,
-    marginBottom: Spacing.lg,
-    backgroundColor: Colors.dark.backgroundSecondary,
-    overflow: "hidden",
-  },
-  avatar: {
-    width: "100%",
-    height: "100%",
   },
   avatarPlaceholder: {
     width: 100,
