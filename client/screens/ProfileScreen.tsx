@@ -253,7 +253,7 @@ export default function ProfileScreen() {
   const renderHeader = () => {
     return (
     <View style={styles.profileHeader}>
-      {user?.avatarUrl ? (
+      {user?.avatarUrl && user.avatarUrl.length > 0 ? (
         <Image source={{ uri: user.avatarUrl }} style={styles.avatarImage} />
       ) : (
         <View style={styles.avatarPlaceholder}>
@@ -568,6 +568,8 @@ const styles = StyleSheet.create({
     height: 100,
     borderRadius: 50,
     backgroundColor: Colors.dark.backgroundSecondary,
+    borderWidth: 1,
+    borderColor: Colors.dark.border,
     alignItems: "center",
     justifyContent: "center",
     marginBottom: Spacing.lg,
