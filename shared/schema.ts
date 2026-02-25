@@ -14,6 +14,7 @@ export const users = pgTable("users", {
   bio: text("bio"),
   location: text("location"),
   avatarUrl: text("avatar_url"),
+  expoPushToken: text("expo_push_token"),
   createdAt: timestamp("created_at").defaultNow().notNull(),
 });
 

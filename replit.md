@@ -300,11 +300,22 @@ shared/
   - Default result size increased to 50 for all search endpoints
 
 - February 2026: Bug Fixes & Refinements (v4.1.2)
-  - Profile photo upload: expo-image-picker in EditProfileScreen, uploads to /api/upload, displays on ProfileScreen
+  - Profile photo upload reverted (simplified to gray placeholder)
   - SearchScreen wired to real API data (removed mock data), users search via /api/users/search, concerts via /api/setlist/search
   - Fuzzy search with pg_trgm extension: user search now tolerates typos (similarity > 0.2) and ranks by relevance
   - Activity tab Friends/Global already implemented (confirmed working)
   - Venue ratings aggregation already implemented (confirmed working)
+
+- February 2026: Social & Discovery Features (v4.2.0)
+  - Public Wishlist: Other users' wishlists now visible on UserProfileScreen
+  - Friends Going: EventDetailScreen shows which friends have bookmarked the same event
+  - Location-Based Discover: Auto-injects user's profile location into Ticketmaster queries when no search active
+  - Shareable Reviews: Share button added to ReviewCard with deep link (concertcritic://review/:id)
+  - Deep Linking: App configured to handle concertcritic:// scheme for review links
+  - Push Notifications: expo-notifications registration on login, expo-server-sdk on backend
+    - Notifications triggered on new follower and new like events
+    - expo_push_token column added to users table
+  - New API endpoints: GET /api/users/:id/wishlist, GET /api/events/:eventId/friends-going, POST /api/push-token
 
 ## User Preferences
 

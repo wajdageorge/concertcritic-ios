@@ -3,8 +3,29 @@ import { createServer, type Server } from "node:http";
 import multer from "multer";
 import path from "path";
 import fs from "fs";
+import { Expo, type ExpoPushMessage } from "expo-server-sdk";
 import { storage } from "./storage";
 import { pool } from "./db";
+
+const expo = new Expo();
+
+async function sendPushNotification(targetUserId: string, title: string, body: string) {
+  try {
+    const targetUser = await storage.getUser(targetUserId);
+    if (!targetUser?.expoPushToken || !Expo.isExpoPushToken(targetUser.expoPushToken)) return;
+
+    const messages: ExpoPushMessage[] = [{
+      to: targetUser.expoPushToken,
+      sound: "default",
+      title,
+      body,
+    }];
+
+    await expo.sendPushNotificationsAsync(messages);
+  } catch (error) {
+    console.error("Push notification error:", error);
+  }
+}
 
 const uploadDir = path.join(process.cwd(), "uploads");
 if (!fs.existsSync(uploadDir)) {
@@ -775,6 +796,16 @@ export async function registerRoutes(app: Express): Promise<Server> {
       }
 
       await storage.followUser(followerId, userId);
+
+      const followerUser = await storage.getUser(followerId);
+      if (followerUser) {
+        sendPushNotification(
+          userId,
+          "New Follower",
+          `${followerUser.displayName || followerUser.username} started following you!`
+        );
+      }
+
       return res.json({ success: true });
     } catch (error) {
       console.error("Follow error:", error);
@@ -837,6 +868,17 @@ export async function registerRoutes(app: Express): Promise<Server> {
       }
 
       await storage.likeReview(userId, req.params.id);
+
+      const review = await storage.getReview(req.params.id);
+      if (review && review.userId !== userId) {
+        const likerUser = await storage.getUser(userId);
+        sendPushNotification(
+          review.userId,
+          "New Like",
+          `${likerUser?.displayName || likerUser?.username || "Someone"} liked your review of ${review.artistName}!`
+        );
+      }
+
       return res.json({ success: true });
     } catch (error) {
       console.error("Like error:", error);
@@ -924,6 +966,49 @@ export async function registerRoutes(app: Express): Promise<Server> {
     } catch (error) {
       console.error("Delete comment error:", error);
       return res.status(500).json({ error: "Failed to delete comment" });
+    }
+  });
+
+  // User wishlist (public)
+  app.get("/api/users/:id/wishlist", async (req, res) => {
+    try {
+      const bookmarksList = await storage.getBookmarksByUser(req.params.id);
+      return res.json({ bookmarks: bookmarksList });
+    } catch (error) {
+      console.error("Get user wishlist error:", error);
+      return res.status(500).json({ error: "Failed to get wishlist" });
+    }
+  });
+
+  // Friends going to event
+  app.get("/api/events/:eventId/friends-going", async (req, res) => {
+    const userId = req.headers["x-user-id"] as string;
+    if (!userId) {
+      return res.status(401).json({ error: "Unauthorized" });
+    }
+
+    try {
+      const friends = await storage.getFriendsGoingToEvent(userId, req.params.eventId);
+      return res.json({ friends: friends.map(u => ({ ...u, password: undefined, expoPushToken: undefined })) });
+    } catch (error) {
+      console.error("Get friends going error:", error);
+      return res.status(500).json({ error: "Failed to get friends going" });
+    }
+  });
+
+  // Push token registration
+  app.post("/api/push-token", async (req, res) => {
+    const { userId, token } = req.body;
+    if (!userId || !token) {
+      return res.status(400).json({ error: "User ID and token required" });
+    }
+
+    try {
+      await storage.updatePushToken(userId, token);
+      return res.json({ success: true });
+    } catch (error) {
+      console.error("Update push token error:", error);
+      return res.status(500).json({ error: "Failed to update push token" });
     }
   });
 

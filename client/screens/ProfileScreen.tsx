@@ -7,6 +7,7 @@ import {
   Alert,
   Platform,
   RefreshControl,
+  Image,
 } from "react-native";
 import { useNavigation } from "@react-navigation/native";
 import { useHeaderHeight } from "@react-navigation/elements";
@@ -252,9 +253,13 @@ export default function ProfileScreen() {
   const renderHeader = () => {
     return (
     <View style={styles.profileHeader}>
-      <View style={styles.avatarPlaceholder}>
-        <Feather name="user" size={48} color={Colors.dark.textSecondary} />
-      </View>
+      {user?.avatarUrl ? (
+        <Image source={{ uri: user.avatarUrl }} style={styles.avatarImage} />
+      ) : (
+        <View style={styles.avatarPlaceholder}>
+          <Feather name="user" size={48} color={Colors.dark.textSecondary} />
+        </View>
+      )}
 
       <ThemedText style={styles.displayName}>
         {user?.displayName || "Anonymous"}
@@ -551,6 +556,12 @@ const styles = StyleSheet.create({
   profileHeader: {
     alignItems: "center",
     marginBottom: Spacing.xl,
+  },
+  avatarImage: {
+    width: 100,
+    height: 100,
+    borderRadius: 50,
+    marginBottom: Spacing.lg,
   },
   avatarPlaceholder: {
     width: 100,

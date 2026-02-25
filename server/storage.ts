@@ -47,6 +47,8 @@ export interface IStorage {
   deleteBookmarkByEventId(userId: string, eventId: string): Promise<void>;
   getBookmarksByUser(userId: string): Promise<Bookmark[]>;
   isBookmarked(userId: string, eventId: string): Promise<boolean>;
+  getFriendsGoingToEvent(userId: string, eventId: string): Promise<User[]>;
+  updatePushToken(userId: string, token: string): Promise<void>;
 }
 
 export class DatabaseStorage implements IStorage {
@@ -418,6 +420,26 @@ export class DatabaseStorage implements IStorage {
         )
       );
     return !!result;
+  }
+
+  async getFriendsGoingToEvent(userId: string, eventId: string): Promise<User[]> {
+    const result = await db
+      .select({ user: users })
+      .from(bookmarks)
+      .innerJoin(followers, and(
+        eq(followers.followerId, userId),
+        eq(followers.followingId, bookmarks.userId)
+      ))
+      .innerJoin(users, eq(users.id, bookmarks.userId))
+      .where(eq(bookmarks.eventId, eventId));
+    return result.map(r => r.user);
+  }
+
+  async updatePushToken(userId: string, token: string): Promise<void> {
+    await db
+      .update(users)
+      .set({ expoPushToken: token })
+      .where(eq(users.id, userId));
   }
 }
 

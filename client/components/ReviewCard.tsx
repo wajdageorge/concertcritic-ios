@@ -1,5 +1,5 @@
 import React from "react";
-import { View, StyleSheet, Pressable, Image } from "react-native";
+import { View, StyleSheet, Pressable, Image, Share, Platform } from "react-native";
 import { Feather } from "@expo/vector-icons";
 import * as Haptics from "expo-haptics";
 import Animated, {
@@ -56,6 +56,24 @@ export function ReviewCard({
       likeScale.value = withSpring(1);
     });
     onLikePress?.();
+  };
+
+  const handleShare = async () => {
+    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+    const shareText = `Check out this concert review of ${review.artistName} at ${review.venueName} on ConcertCritic!\n\nconcertcritic://review/${review.id}`;
+    if (Platform.OS === "web") {
+      if (navigator.share) {
+        try {
+          await navigator.share({ title: `${review.artistName} Concert Review`, text: shareText });
+        } catch (_) {}
+      } else {
+        await navigator.clipboard.writeText(shareText);
+      }
+    } else {
+      try {
+        await Share.share({ message: shareText, title: `${review.artistName} Concert Review` });
+      } catch (_) {}
+    }
   };
 
   const formatDate = (dateString: string) => {
@@ -172,6 +190,15 @@ export function ReviewCard({
             {review.commentsCount}
           </ThemedText>
         </View>
+
+        <Pressable
+          onPress={handleShare}
+          style={styles.actionButton}
+          hitSlop={8}
+          testID={`share-button-${review.id}`}
+        >
+          <Feather name="share" size={18} color={Colors.dark.textSecondary} />
+        </Pressable>
       </View>
     </AnimatedPressable>
   );

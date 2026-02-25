@@ -21,6 +21,7 @@ import { SegmentedControl } from "@/components/SegmentedControl";
 import { EmptyState } from "@/components/EmptyState";
 import { SkeletonLoader } from "@/components/SkeletonLoader";
 import { FilterModal, type FilterValues } from "@/components/FilterModal";
+import { useAuth } from "@/context/AuthContext";
 import { getApiUrl } from "@/lib/query-client";
 import { Colors, Spacing, BorderRadius } from "@/constants/theme";
 import type { ConcertEvent, UpcomingEvent } from "@/types";
@@ -43,6 +44,7 @@ export default function DiscoverScreen() {
   const headerHeight = useHeaderHeight();
   const tabBarHeight = useBottomTabBarHeight();
   const insets = useSafeAreaInsets();
+  const { user } = useAuth();
 
   const [searchType, setSearchType] = useState(0);
   const [searchQuery, setSearchQuery] = useState("");
@@ -65,8 +67,9 @@ export default function DiscoverScreen() {
       if (keyword?.trim()) {
         url.searchParams.set("keyword", keyword);
       }
-      if (filterValues?.city) {
-        url.searchParams.set("city", filterValues.city);
+      const cityValue = filterValues?.city || (!keyword?.trim() && user?.location ? user.location : undefined);
+      if (cityValue) {
+        url.searchParams.set("city", cityValue);
       }
       if (filterValues?.startDate) {
         url.searchParams.set("startDate", filterValues.startDate);

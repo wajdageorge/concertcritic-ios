@@ -19,7 +19,7 @@ import { Button } from "@/components/Button";
 import { useAuth } from "@/context/AuthContext";
 import { getApiUrl } from "@/lib/query-client";
 import { Colors, Spacing, BorderRadius } from "@/constants/theme";
-import type { UpcomingEvent } from "@/types";
+import type { UpcomingEvent, User } from "@/types";
 import type { RootStackParamList } from "@/navigation/RootStackNavigator";
 
 type EventDetailRouteProp = RouteProp<RootStackParamList, "EventDetail">;
@@ -34,6 +34,7 @@ export default function EventDetailScreen() {
   const [isBookmarked, setIsBookmarked] = useState(false);
   const [isLoading, setIsLoading] = useState(true);
   const [isBookmarkLoading, setIsBookmarkLoading] = useState(false);
+  const [friendsGoing, setFriendsGoing] = useState<User[]>([]);
 
   const checkBookmarkStatus = useCallback(async () => {
     if (!user) {
@@ -59,9 +60,26 @@ export default function EventDetailScreen() {
     }
   }, [user, event.id]);
 
+  const fetchFriendsGoing = useCallback(async () => {
+    if (!user) return;
+    try {
+      const response = await fetch(
+        new URL(`/api/events/${event.id}/friends-going`, getApiUrl()).toString(),
+        { headers: { "x-user-id": user.id } }
+      );
+      if (response.ok) {
+        const data = await response.json();
+        setFriendsGoing(data.friends || []);
+      }
+    } catch (error) {
+      console.error("Failed to fetch friends going:", error);
+    }
+  }, [user, event.id]);
+
   useEffect(() => {
     checkBookmarkStatus();
-  }, [checkBookmarkStatus]);
+    fetchFriendsGoing();
+  }, [checkBookmarkStatus, fetchFriendsGoing]);
 
   const handleBookmark = async () => {
     if (!user || isBookmarkLoading) return;
@@ -194,6 +212,34 @@ export default function EventDetailScreen() {
               </View>
             </View>
           </View>
+
+          {friendsGoing.length > 0 ? (
+            <View style={styles.friendsGoingSection}>
+              <ThemedText style={styles.friendsGoingTitle}>Friends interested</ThemedText>
+              <View style={styles.friendsGoingRow}>
+                <View style={styles.friendsAvatars}>
+                  {friendsGoing.slice(0, 3).map((friend, index) => (
+                    <View
+                      key={friend.id}
+                      style={[
+                        styles.friendAvatar,
+                        index > 0 ? { marginLeft: -8 } : undefined,
+                      ]}
+                    >
+                      <Feather name="user" size={14} color={Colors.dark.textSecondary} />
+                    </View>
+                  ))}
+                </View>
+                <ThemedText style={styles.friendsGoingText}>
+                  {friendsGoing.length === 1
+                    ? `${friendsGoing[0].displayName || friendsGoing[0].username}`
+                    : friendsGoing.length <= 3
+                    ? friendsGoing.map(f => f.displayName || f.username).join(", ")
+                    : `${friendsGoing.slice(0, 2).map(f => f.displayName || f.username).join(", ")} + ${friendsGoing.length - 2} others`}
+                </ThemedText>
+              </View>
+            </View>
+          ) : null}
 
           {event.priceRange ? (
             <View style={styles.priceSection}>
@@ -374,5 +420,40 @@ const styles = StyleSheet.create({
   wishlistHintText: {
     fontSize: 14,
     color: Colors.dark.textSecondary,
+  },
+  friendsGoingSection: {
+    backgroundColor: Colors.dark.backgroundSecondary,
+    borderRadius: BorderRadius.md,
+    padding: Spacing.md,
+  },
+  friendsGoingTitle: {
+    fontSize: 14,
+    fontWeight: "600",
+    color: Colors.dark.textSecondary,
+    marginBottom: Spacing.sm,
+  },
+  friendsGoingRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: Spacing.sm,
+  },
+  friendsAvatars: {
+    flexDirection: "row",
+    alignItems: "center",
+  },
+  friendAvatar: {
+    width: 28,
+    height: 28,
+    borderRadius: 14,
+    backgroundColor: Colors.dark.backgroundTertiary,
+    alignItems: "center",
+    justifyContent: "center",
+    borderWidth: 2,
+    borderColor: Colors.dark.backgroundSecondary,
+  },
+  friendsGoingText: {
+    fontSize: 14,
+    color: Colors.dark.text,
+    flex: 1,
   },
 });

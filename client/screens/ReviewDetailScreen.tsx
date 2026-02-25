@@ -71,16 +71,67 @@ export default function ReviewDetailScreen() {
   const headerHeight = useHeaderHeight();
   const insets = useSafeAreaInsets();
   const { user } = useAuth();
-  const { review } = route.params;
+  const routeReview = route.params?.review;
+  const routeReviewId = (route.params as any)?.reviewId;
 
-  const [isLiked, setIsLiked] = useState(review.isLiked);
-  const [likesCount, setLikesCount] = useState(review.likesCount);
+  const [review, setReview] = useState(routeReview);
+  const [isLoadingReview, setIsLoadingReview] = useState(!routeReview);
+  const [isLiked, setIsLiked] = useState(routeReview?.isLiked || false);
+  const [likesCount, setLikesCount] = useState(routeReview?.likesCount || 0);
   const [comments, setComments] = useState<Comment[]>([]);
-  const [commentsCount, setCommentsCount] = useState(review.commentsCount || 0);
+  const [commentsCount, setCommentsCount] = useState(routeReview?.commentsCount || 0);
   const [showComments, setShowComments] = useState(false);
   const [newComment, setNewComment] = useState("");
   const [isLoadingComments, setIsLoadingComments] = useState(false);
   const [isPostingComment, setIsPostingComment] = useState(false);
+
+  useEffect(() => {
+    if (!routeReview && routeReviewId) {
+      (async () => {
+        try {
+          const response = await fetch(`${getApiUrl()}/api/reviews/${routeReviewId}`);
+          if (response.ok) {
+            const data = await response.json();
+            const r = data.review;
+            if (r) {
+              const mapped = {
+                id: r.id,
+                userId: r.userId,
+                artistName: r.artistName,
+                venueName: r.venueName,
+                venueId: r.venueId,
+                concertDate: r.concertDate,
+                rating: r.rating,
+                ratings: r.ratings,
+                content: r.content || "",
+                photos: r.photos || [],
+                createdAt: r.createdAt,
+                likesCount: r.likesCount || 0,
+                commentsCount: r.commentsCount || 0,
+                isLiked: false,
+                user: r.user,
+              };
+              setReview(mapped as any);
+              setLikesCount(mapped.likesCount);
+              setCommentsCount(mapped.commentsCount);
+            }
+          }
+        } catch (error) {
+          console.error("Failed to load review:", error);
+        } finally {
+          setIsLoadingReview(false);
+        }
+      })();
+    }
+  }, [routeReview, routeReviewId]);
+
+  if (isLoadingReview || !review) {
+    return (
+      <View style={[styles.container, { justifyContent: "center", alignItems: "center" }]}>
+        <ActivityIndicator size="large" color={Colors.dark.primary} />
+      </View>
+    );
+  }
 
   const handleLike = async () => {
     if (!user) return;
@@ -164,7 +215,7 @@ export default function ReviewDetailScreen() {
   const handleShare = async () => {
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
     
-    const shareText = `Check out this concert review!\n\n${review.artistName} at ${review.venueName}\nRating: ${ratings.overall}/5 stars\n\n"${review.content || 'Great show!'}"`;
+    const shareText = `Check out this concert review of ${review.artistName} at ${review.venueName} on ConcertCritic!\n\nRating: ${ratings.overall}/5 stars\n\n"${review.content || 'Great show!'}"\n\nconcertcritic://review/${review.id}`;
     
     if (Platform.OS === "web") {
       if (navigator.share) {

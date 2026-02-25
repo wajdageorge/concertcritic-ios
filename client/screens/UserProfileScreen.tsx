@@ -14,7 +14,7 @@ import { Button } from "@/components/Button";
 import { useAuth } from "@/context/AuthContext";
 import { getApiUrl } from "@/lib/query-client";
 import { Colors, Spacing, BorderRadius } from "@/constants/theme";
-import type { Review, User, UserStats } from "@/types";
+import type { Review, User, UserStats, Bookmark } from "@/types";
 import type { RootStackParamList } from "@/navigation/RootStackNavigator";
 
 interface ReviewFromAPI {
@@ -59,6 +59,7 @@ export default function UserProfileScreen() {
   const { user } = route.params;
 
   const [reviews, setReviews] = useState<Review[]>([]);
+  const [bookmarks, setBookmarks] = useState<Bookmark[]>([]);
   const [stats, setStats] = useState<UserStats>({
     totalConcerts: 0,
     uniqueArtists: 0,
@@ -76,9 +77,10 @@ export default function UserProfileScreen() {
       const reviewsUrl = new URL("/api/reviews", getApiUrl());
       reviewsUrl.searchParams.set("userId", user.id);
       
-      const [reviewsResponse, userResponse] = await Promise.all([
+      const [reviewsResponse, userResponse, wishlistResponse] = await Promise.all([
         fetch(reviewsUrl.toString()),
         fetch(`${getApiUrl()}/api/users/${user.id}`),
+        fetch(`${getApiUrl()}/api/users/${user.id}/wishlist`),
       ]);
 
       if (reviewsResponse.ok) {
@@ -124,6 +126,11 @@ export default function UserProfileScreen() {
         const userData = await userResponse.json();
         setFollowersCount(userData.followCounts?.followers || 0);
         setFollowingCount(userData.followCounts?.following || 0);
+      }
+
+      if (wishlistResponse.ok) {
+        const wishlistData = await wishlistResponse.json();
+        setBookmarks(wishlistData.bookmarks || []);
       }
 
       // Check if current user is following this user
@@ -263,6 +270,55 @@ export default function UserProfileScreen() {
           <ThemedText style={styles.statLabel}>Venues</ThemedText>
         </View>
       </View>
+
+      {bookmarks.length > 0 ? (
+        <>
+          <ThemedText style={styles.sectionTitle}>Wishlist</ThemedText>
+          <View style={styles.wishlistContainer}>
+            {bookmarks.slice(0, 3).map((bookmark, index) => (
+              <Pressable
+                key={bookmark.id}
+                style={styles.wishlistItem}
+                onPress={() => {
+                  Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+                  navigation.navigate("EventDetail", {
+                    event: {
+                      id: bookmark.eventId,
+                      artistName: bookmark.artistName,
+                      venueName: bookmark.venueName,
+                      venueId: bookmark.venueId,
+                      date: bookmark.eventDate,
+                      time: bookmark.eventTime,
+                      city: bookmark.city || "",
+                      imageUrl: bookmark.imageUrl,
+                      priceRange: bookmark.priceRange,
+                      ticketUrl: bookmark.ticketUrl,
+                      description: bookmark.description,
+                      isUpcoming: true,
+                    },
+                  });
+                }}
+                testID={`wishlist-item-${index}`}
+              >
+                <View style={styles.wishlistInfo}>
+                  <ThemedText style={styles.wishlistArtist} numberOfLines={1}>
+                    {bookmark.artistName}
+                  </ThemedText>
+                  <ThemedText style={styles.wishlistDetails} numberOfLines={1}>
+                    {new Date(bookmark.eventDate).toLocaleDateString("en-US", { month: "short", day: "numeric" })} · {bookmark.venueName}
+                  </ThemedText>
+                </View>
+                <Feather name="chevron-right" size={16} color={Colors.dark.textSecondary} />
+              </Pressable>
+            ))}
+            {bookmarks.length > 3 ? (
+              <ThemedText style={styles.wishlistMore}>
+                +{bookmarks.length - 3} more events
+              </ThemedText>
+            ) : null}
+          </View>
+        </>
+      ) : null}
 
       <ThemedText style={styles.sectionTitle}>Reviews</ThemedText>
     </View>
@@ -441,5 +497,36 @@ const styles = StyleSheet.create({
     alignSelf: "flex-start",
     marginTop: Spacing["2xl"],
     marginBottom: Spacing.md,
+  },
+  wishlistContainer: {
+    width: "100%",
+    gap: Spacing.sm,
+  },
+  wishlistItem: {
+    flexDirection: "row",
+    alignItems: "center",
+    backgroundColor: Colors.dark.backgroundSecondary,
+    borderRadius: BorderRadius.md,
+    padding: Spacing.md,
+  },
+  wishlistInfo: {
+    flex: 1,
+    marginRight: Spacing.sm,
+  },
+  wishlistArtist: {
+    fontSize: 15,
+    fontWeight: "600",
+    color: Colors.dark.text,
+  },
+  wishlistDetails: {
+    fontSize: 13,
+    color: Colors.dark.textSecondary,
+    marginTop: 2,
+  },
+  wishlistMore: {
+    fontSize: 13,
+    color: Colors.dark.textSecondary,
+    textAlign: "center",
+    marginTop: Spacing.xs,
   },
 });

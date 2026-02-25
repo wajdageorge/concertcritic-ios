@@ -1,0 +1,29 @@
+Part 2: Feature Improvements
+5. Wishlist / Bookmark Visibility
+Goal: Allow users to save upcoming concerts and display them publicly.
+• Database: Create a new table wishlists (Columns: id, user_id, tm_event_id, artist_name, venue_name, event_date, created_at).
+• Backend: Add endpoints for POST /api/wishlist (Add/Remove) and GET /api/users/:id/wishlist.
+• Frontend: * Add a "Bookmark" icon to concert detail pages.
+• On the Public Profile screen, add a new section or tab called "Wishlist" that displays these saved concerts so others can see them.
+6. Social Context for Wishlists ("Who else is going?")
+Goal: Show users which of their friends have bookmarked the same concert.
+• Backend: Create an endpoint GET /api/events/:tmEventId/friends-going.
+• SQL Logic: Join the wishlists table with the follows table to find users who have wishlisted this tmEventId AND are followed by the current user.
+• Frontend: On the Concert/Event Details view, render a small UI row: "Friends interested: [Avatar 1] [Avatar 2] + 3 others".
+7. Personalized Content Algorithm (Location-Based)
+Goal: Tailor the default Discover experience based on the user's profile location.
+• Logic: * Extract the location string from the current user's profile data.
+• Frontend/Discover Tab: When querying the Ticketmaster API for upcoming concerts, automatically inject the user's location into the &city= or &latlong= parameter of the API request if no other search query is active.
+• Fallback: If the user has no location in their bio, default to a major hub or ask for device location permissions.
+8. Shareable Reviews (Deep Linking)
+Goal: Make it easy to share a review via text/social media to drive app growth.
+• Frontend: * Add a "Share" icon (using Expo's @expo/vector-icons) to the bottom of every Review card.
+• Use the React Native Share.share() API.
+• The shared payload should include a catchy string and a deep link. Example: "Check out my review of Taylor Swift at Soldier Field on ConcertCritic! 🎸 https://concertcritic.app/review/12345".
+• Routing Integration: Configure Expo Router to handle incoming deep links (e.g., /review/:id) so opening the link launches the app directly to that specific review.
+9. Push Notifications System
+Goal: Send alerts to users (e.g., when someone follows them or likes a review).
+• Database: Add an expo_push_token (String) column to the users table.
+• Frontend: Implement expo-notifications. On app launch, request notification permissions, get the Expo Push Token, and send it to the backend to save.
+• Backend: * Install the expo-server-sdk.
+• Set up trigger functions. For example, in the POST /api/follows endpoint, immediately trigger an Expo push notification to the following_id stating "[Username] started following you!".
