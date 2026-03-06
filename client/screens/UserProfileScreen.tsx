@@ -238,10 +238,11 @@ export default function UserProfileScreen() {
   const renderHeader = () => (
     <View style={styles.profileHeader}>
       <View style={styles.avatarContainer}>
-        {user.avatarUrl != null && user.avatarUrl.length > 0 ? (
+        {user.avatarUrl != null && user.avatarUrl.trim().length > 0 ? (
           <Image
-            source={{ uri: user.avatarUrl.startsWith("http") ? user.avatarUrl : `${getApiUrl()}${user.avatarUrl}` }}
-            style={styles.avatar}
+            source={{ uri: (() => { const url = user.avatarUrl!.trim(); return url.startsWith("http") ? url : `${getApiUrl()}${url}`; })() }}
+            style={{ width: 100, height: 100, borderRadius: 50 }}
+            onError={(e) => console.log('User profile avatar load error:', e.nativeEvent.error)}
             testID="user-profile-avatar-image"
           />
         ) : (
