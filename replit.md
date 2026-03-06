@@ -45,5 +45,6 @@ ConcertCritic is built with a React Native (Expo) frontend, an Express.js backen
 ## External Dependencies
 - **Ticketmaster Discovery API**: For fetching upcoming events and venue information.
 - **setlist.fm API**: For searching past concerts and retrieving setlist details.
+- **Supabase Storage**: Photo/media uploads stored in Supabase Storage bucket `concert-photos`. Returns permanent public URLs (`https://<project>.supabase.co/storage/v1/object/public/concert-photos/...`). Configured via `SUPABASE_URL` and `SUPABASE_SERVICE_ROLE_KEY` env vars.
 - **expo-notifications**: For push notification handling in the frontend.
 - **expo-server-sdk**: For sending push notifications from the backend.

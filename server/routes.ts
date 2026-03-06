@@ -4,8 +4,18 @@ import multer from "multer";
 import path from "path";
 import fs from "fs";
 import { Expo, type ExpoPushMessage } from "expo-server-sdk";
+import { createClient } from "@supabase/supabase-js";
 import { storage } from "./storage";
 import { pool } from "./db";
+
+const supabaseUrl = process.env.SUPABASE_URL;
+const supabaseServiceKey = process.env.SUPABASE_SERVICE_ROLE_KEY;
+if (!supabaseUrl || !supabaseServiceKey) {
+  console.error("Missing SUPABASE_URL or SUPABASE_SERVICE_ROLE_KEY — photo uploads will fail");
+}
+const supabase = supabaseUrl && supabaseServiceKey
+  ? createClient(supabaseUrl, supabaseServiceKey)
+  : null;
 
 const expo = new Expo();
 
@@ -32,19 +42,63 @@ if (!fs.existsSync(uploadDir)) {
   fs.mkdirSync(uploadDir, { recursive: true });
 }
 
-const multerStorage = multer.diskStorage({
-  destination: (_req, _file, cb) => {
-    cb(null, uploadDir);
-  },
-  filename: (_req, file, cb) => {
-    const uniqueSuffix = Date.now() + "-" + Math.round(Math.random() * 1e9);
-    const ext = path.extname(file.originalname);
-    cb(null, uniqueSuffix + ext);
-  },
-});
+const SUPABASE_BUCKET = "concert-photos";
+
+let supabaseBucketReady = false;
+
+async function ensureSupabaseBucket() {
+  if (!supabase) return;
+  const { data, error: getError } = await supabase.storage.getBucket(SUPABASE_BUCKET);
+  if (data) {
+    supabaseBucketReady = true;
+    console.log("Supabase bucket ready:", SUPABASE_BUCKET);
+    return;
+  }
+  const { error: createError } = await supabase.storage.createBucket(SUPABASE_BUCKET, { public: true });
+  if (createError) {
+    console.error("Failed to create Supabase bucket:", createError.message);
+    return;
+  }
+  supabaseBucketReady = true;
+  console.log("Supabase bucket created:", SUPABASE_BUCKET);
+}
+ensureSupabaseBucket().catch(err => console.error("Supabase bucket init error:", err));
+
+async function uploadToSupabase(file: Express.Multer.File): Promise<string> {
+  if (!supabase) {
+    throw new Error("Supabase is not configured");
+  }
+  if (!supabaseBucketReady) {
+    await ensureSupabaseBucket();
+    if (!supabaseBucketReady) {
+      throw new Error("Supabase bucket is not available");
+    }
+  }
+
+  const uniqueSuffix = Date.now() + "-" + Math.round(Math.random() * 1e9);
+  const ext = path.extname(file.originalname);
+  const filePath = `${uniqueSuffix}${ext}`;
+
+  const { error } = await supabase.storage
+    .from(SUPABASE_BUCKET)
+    .upload(filePath, file.buffer, {
+      contentType: file.mimetype,
+      upsert: false,
+    });
+
+  if (error) {
+    throw new Error(`Supabase upload failed: ${error.message}`);
+  }
+
+  const { data: publicUrlData } = supabase.storage
+    .from(SUPABASE_BUCKET)
+    .getPublicUrl(filePath);
+
+  return publicUrlData.publicUrl;
+}
 
 const upload = multer({
-  storage: multerStorage,
+  storage: multer.memoryStorage(),
   limits: { fileSize: 10 * 1024 * 1024 },
   fileFilter: (_req, file, cb) => {
     const allowedMimes = ["image/jpeg", "image/png", "image/gif", "image/webp", "video/mp4", "video/quicktime"];
@@ -1121,35 +1175,39 @@ export async function registerRoutes(app: Express): Promise<Server> {
 
   app.use("/uploads", (await import("express")).default.static(uploadDir));
 
-  app.post("/api/upload", upload.single("file"), (req, res) => {
+  app.post("/api/upload", upload.single("file"), async (req, res) => {
     if (!req.file) {
       return res.status(400).json({ error: "No file uploaded" });
     }
 
-    const baseUrl = process.env.REPLIT_DEV_DOMAIN 
-      ? `https://${process.env.REPLIT_DEV_DOMAIN}` 
-      : `http://localhost:5000`;
-    
-    const url = `${baseUrl}/uploads/${req.file.filename}`;
-    return res.json({ url, filename: req.file.filename });
+    try {
+      const url = await uploadToSupabase(req.file);
+      return res.json({ url, filename: req.file.originalname });
+    } catch (error: any) {
+      console.error("Upload error:", error);
+      return res.status(500).json({ error: error.message || "Upload failed" });
+    }
   });
 
-  app.post("/api/upload/multiple", upload.array("files", 10), (req, res) => {
+  app.post("/api/upload/multiple", upload.array("files", 10), async (req, res) => {
     const files = req.files as Express.Multer.File[];
     if (!files || files.length === 0) {
       return res.status(400).json({ error: "No files uploaded" });
     }
 
-    const baseUrl = process.env.REPLIT_DEV_DOMAIN 
-      ? `https://${process.env.REPLIT_DEV_DOMAIN}` 
-      : `http://localhost:5000`;
-    
-    const urls = files.map(file => ({
-      url: `${baseUrl}/uploads/${file.filename}`,
-      filename: file.filename,
-      type: file.mimetype.startsWith("video/") ? "video" : "image",
-    }));
-    return res.json({ files: urls });
+    try {
+      const results = await Promise.all(
+        files.map(async (file) => ({
+          url: await uploadToSupabase(file),
+          filename: file.originalname,
+          type: file.mimetype.startsWith("video/") ? "video" : "image",
+        }))
+      );
+      return res.json({ files: results });
+    } catch (error: any) {
+      console.error("Multi-upload error:", error);
+      return res.status(500).json({ error: error.message || "Upload failed" });
+    }
   });
 
   const httpServer = createServer(app);
