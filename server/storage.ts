@@ -92,9 +92,12 @@ export class DatabaseStorage implements IStorage {
       .select()
       .from(users)
       .where(
-        sql`${users.username} ILIKE ${'%' + query + '%'} OR ${users.displayName} ILIKE ${'%' + query + '%'} OR similarity(${users.username}, ${query}) > 0.2 OR similarity(${users.displayName}, ${query}) > 0.2`
+        sql`${users.username} ILIKE ${'%' + query + '%'} OR ${users.displayName} ILIKE ${'%' + query + '%'} OR similarity(${users.username}, ${query}) > 0.2 OR similarity(${users.displayName}, ${query}) > 0.2 OR word_similarity(${query}, ${users.username}) > 0.3 OR word_similarity(${query}, ${users.displayName}) > 0.3`
       )
-      .orderBy(sql`GREATEST(similarity(${users.username}, ${query}), similarity(${users.displayName}, ${query})) DESC`)
+      .orderBy(
+        sql`CASE WHEN lower(${users.username}) = lower(${query}) THEN 0 WHEN lower(${users.displayName}) = lower(${query}) THEN 1 ELSE 2 END`,
+        sql`GREATEST(similarity(${users.username}, ${query}), similarity(${users.displayName}, ${query}), word_similarity(${query}, ${users.username}), word_similarity(${query}, ${users.displayName})) DESC`
+      )
       .limit(20);
   }
 

@@ -1,0 +1,43 @@
+Objective: Implement a badge-based accomplishment system for ConcertCritic that is visible on both the personal ProfileScreen and the public UserProfileScreen.
+
+1. Database & Schema (shared/schema.ts)
+
+Create a user_badges table with columns: id (serial), userId (integer, FK to users), badgeId (text), and earnedAt (timestamp).
+
+Ensure the reviews, followers, and users tables are properly indexed to allow for fast milestone checking.
+
+2. Backend Logic & Auto-Awarding (server/storage.ts & server/routes.ts)
+
+Achievement Logic: Create a function checkAndAwardBadges(userId) that is triggered after every new review or follow action.
+
+The Debut: Awarded if reviews count == 1.
+
+Venue Vanguard: Awarded if unique venueId count in reviews >= 5.
+
+Social Butterfly: Awarded if following count >= 10.
+
+API Endpoints:
+
+Create GET /api/users/:id/badges to return a list of earned badge IDs for a specific user.
+
+Ensure the user stats endpoint returns accurate counts for "Total Concerts," "Unique Artists," and "Unique Venues" to support badge visibility.
+
+3. Frontend Component (client/components/BadgeItem.tsx)
+
+Create a BadgeItem component that takes name, icon (Feather name), and earned (boolean) props.
+
+Apply the design system: Use #4AC3E0 for earned badges and a desaturated/semi-transparent style for "locked" badges.
+
+4. Public Visibility (client/screens/UserProfileScreen.tsx & ProfileScreen.tsx)
+
+Social Integration: Update the UserProfileScreen to fetch and display the user_badges for the user being viewed, not just the logged-in user.
+
+UI Layout: Place an "Accomplishments" horizontal scroll section or grid below the stats bar (Concerts/Artists/Venues).
+
+Consistency: Ensure the "Followers" and "Following" counts are clickable on both screens to navigate to the FollowListScreen.
+
+5. Design Standards
+
+Maintain the Dark Mode Only aesthetic with corner radii of 16pt for cards and 12pt for buttons/inputs.
+
+Use the Accent Color (#4AC3E0) for active achievement icons and Warm Gold (#FFB84D) for "Super Fan" or high-tier badges.
