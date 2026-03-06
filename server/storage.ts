@@ -81,6 +81,7 @@ export class DatabaseStorage implements IStorage {
   }
 
   async updateUser(id: string, data: Partial<User>): Promise<User | undefined> {
+    console.log("Saving to DB (updateUser):", JSON.stringify(data));
     const [user] = await db
       .update(users)
       .set(data)
@@ -104,6 +105,7 @@ export class DatabaseStorage implements IStorage {
   }
 
   async createReview(review: InsertReview): Promise<Review> {
+    console.log("Saving to DB (createReview):", JSON.stringify(review));
     const [newReview] = await db
       .insert(reviews)
       .values(review)
