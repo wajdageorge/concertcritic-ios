@@ -104,7 +104,7 @@ export default function EditProfileScreen() {
         displayName: displayName.trim(),
         bio: bio.trim(),
         location: location.trim(),
-        avatarUrl: avatarUrl || undefined,
+        avatarUrl: avatarUrl || null,
       });
       Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
       navigation.goBack();

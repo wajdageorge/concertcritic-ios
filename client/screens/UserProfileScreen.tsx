@@ -238,10 +238,14 @@ export default function UserProfileScreen() {
   const renderHeader = () => (
     <View style={styles.profileHeader}>
       <View style={styles.avatarContainer}>
-        {user.avatarUrl ? (
-          <Image source={{ uri: user.avatarUrl }} style={styles.avatar} />
+        {user.avatarUrl != null && user.avatarUrl.length > 0 ? (
+          <Image
+            source={{ uri: user.avatarUrl.startsWith("http") ? user.avatarUrl : `${getApiUrl()}${user.avatarUrl}` }}
+            style={styles.avatar}
+            testID="user-profile-avatar-image"
+          />
         ) : (
-          <View style={styles.avatarPlaceholder}>
+          <View style={styles.avatarPlaceholder} testID="user-profile-avatar-placeholder">
             <Feather name="user" size={48} color={Colors.dark.textSecondary} />
           </View>
         )}
