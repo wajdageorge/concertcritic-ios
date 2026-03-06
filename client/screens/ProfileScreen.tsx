@@ -82,7 +82,7 @@ export default function ProfileScreen() {
   const [bookmarks, setBookmarks] = useState<Bookmark[]>([]);
   const [stats, setStats] = useState<UserStats>({ concerts: 0, artists: 0, venues: 0 });
   const [followCounts, setFollowCounts] = useState<FollowCounts>({ followers: 0, following: 0 });
-  const [earnedBadgeIds, setEarnedBadgeIds] = useState<Set<string>>(new Set());
+  const [earnedBadges, setEarnedBadges] = useState<Record<string, string>>({});
   const [isLoading, setIsLoading] = useState(true);
   const [isRefreshing, setIsRefreshing] = useState(false);
 
@@ -111,7 +111,9 @@ export default function ProfileScreen() {
 
       if (badgesResponse.ok) {
         const badgesData = await badgesResponse.json();
-        setEarnedBadgeIds(new Set(badgesData.badges.map((b: any) => b.badgeId)));
+        const badgeMap: Record<string, string> = {};
+        badgesData.badges.forEach((b: any) => { badgeMap[b.badgeId] = b.earnedAt; });
+        setEarnedBadges(badgeMap);
       }
 
       if (reviewsResponse.ok) {
@@ -308,7 +310,8 @@ export default function ProfileScreen() {
           <BadgeItem
             key={badge.id}
             badge={badge}
-            achieved={earnedBadgeIds.has(badge.id)}
+            achieved={badge.id in earnedBadges}
+            earnedAt={earnedBadges[badge.id]}
             username={user?.username}
           />
         ))}
@@ -641,7 +644,8 @@ const styles = StyleSheet.create({
     flexDirection: "row",
     flexWrap: "wrap",
     width: "100%",
-    gap: Spacing.sm,
+    justifyContent: "space-between",
+    rowGap: Spacing.md,
   },
   wishlistContainer: {
     width: "100%",

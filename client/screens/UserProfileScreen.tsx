@@ -73,7 +73,7 @@ export default function UserProfileScreen() {
   const [followingCount, setFollowingCount] = useState(0);
   const [isFollowing, setIsFollowing] = useState(false);
   const [isFollowLoading, setIsFollowLoading] = useState(false);
-  const [earnedBadgeIds, setEarnedBadgeIds] = useState<Set<string>>(new Set());
+  const [earnedBadges, setEarnedBadges] = useState<Record<string, string>>({});
 
   const isOwnProfile = currentUser?.id === user?.id;
 
@@ -166,7 +166,9 @@ export default function UserProfileScreen() {
 
       if (badgesResponse.ok) {
         const badgesData = await badgesResponse.json();
-        setEarnedBadgeIds(new Set(badgesData.badges.map((b: any) => b.badgeId)));
+        const badgeMap: Record<string, string> = {};
+        badgesData.badges.forEach((b: any) => { badgeMap[b.badgeId] = b.earnedAt; });
+        setEarnedBadges(badgeMap);
       }
 
       // Check if current user is following this user
@@ -333,7 +335,8 @@ export default function UserProfileScreen() {
           <BadgeItem
             key={badge.id}
             badge={badge}
-            achieved={earnedBadgeIds.has(badge.id)}
+            achieved={badge.id in earnedBadges}
+            earnedAt={earnedBadges[badge.id]}
             username={user.username}
           />
         ))}
@@ -569,8 +572,9 @@ const styles = StyleSheet.create({
   accomplishmentsGrid: {
     flexDirection: "row",
     flexWrap: "wrap",
-    gap: Spacing.sm,
     width: "100%",
+    justifyContent: "space-between",
+    rowGap: Spacing.md,
   },
   wishlistContainer: {
     width: "100%",
