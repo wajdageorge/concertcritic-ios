@@ -18,11 +18,13 @@ import { useHeaderHeight } from "@react-navigation/elements";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { Feather } from "@expo/vector-icons";
 import * as Haptics from "expo-haptics";
+import { File } from "expo-file-system";
 import Animated, { FadeInDown } from "react-native-reanimated";
 import { KeyboardAwareScrollViewCompat } from "@/components/KeyboardAwareScrollViewCompat";
 import { ThemedText } from "@/components/ThemedText";
 import { ConcertEventCard } from "@/components/ConcertEventCard";
 import { RatingStars } from "@/components/RatingStars";
+import { MediaPicker } from "@/components/MediaPicker";
 import { Button } from "@/components/Button";
 import { useAuth } from "@/context/AuthContext";
 import { storage } from "@/lib/storage";
@@ -112,6 +114,8 @@ export default function CreateReviewScreen() {
     valueForMoney: 0,
   });
   const [content, setContent] = useState("");
+  const [mediaItems, setMediaItems] = useState<{ uri: string; type: "image" | "video" }[]>([]);
+  const [isUploadingMedia, setIsUploadingMedia] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
 
   const updateRating = (key: keyof RatingBreakdown, value: number) => {
@@ -227,6 +231,35 @@ export default function CreateReviewScreen() {
     setStep(2);
   };
 
+  const uploadMedia = async (items: { uri: string; type: "image" | "video" }[]): Promise<string[]> => {
+    if (items.length === 0) return [];
+
+    const formData = new FormData();
+    for (const item of items) {
+      if (Platform.OS === "web") {
+        const response = await fetch(item.uri);
+        const blob = await response.blob();
+        const ext = item.type === "video" ? "mp4" : "jpg";
+        formData.append("files", blob, `media.${ext}`);
+      } else {
+        const file = new File(item.uri);
+        formData.append("files", file);
+      }
+    }
+
+    const res = await fetch(`${getApiUrl()}/api/upload/multiple`, {
+      method: "POST",
+      body: formData,
+    });
+
+    if (!res.ok) {
+      throw new Error("Failed to upload media");
+    }
+
+    const data = await res.json();
+    return (data.files || []).map((f: { url: string }) => f.url);
+  };
+
   const handleSubmit = async () => {
     if (!selectedConcert || ratings.overall === 0 || !user) return;
 
@@ -234,6 +267,13 @@ export default function CreateReviewScreen() {
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
 
     try {
+      let photoUrls: string[] = [];
+      if (mediaItems.length > 0) {
+        setIsUploadingMedia(true);
+        photoUrls = await uploadMedia(mediaItems);
+        setIsUploadingMedia(false);
+      }
+
       const reviewData = {
         id: Date.now().toString(),
         userId: user.id,
@@ -243,7 +283,7 @@ export default function CreateReviewScreen() {
         concertDate: selectedConcert.date,
         rating: ratings.overall,
         content: content,
-        photos: [],
+        photos: photoUrls,
         setlistId: selectedConcert.setlistId,
         ratings: {
           overall: ratings.overall,
@@ -271,6 +311,7 @@ export default function CreateReviewScreen() {
       Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error);
     } finally {
       setIsSubmitting(false);
+      setIsUploadingMedia(false);
     }
   };
 
@@ -518,6 +559,13 @@ export default function CreateReviewScreen() {
           </ThemedText>
         </View>
       </View>
+
+      <MediaPicker
+        media={mediaItems}
+        onMediaChange={setMediaItems}
+        maxItems={5}
+        isUploading={isUploadingMedia}
+      />
 
       <View style={styles.contentSection}>
         <ThemedText style={styles.sectionTitle}>Your Review</ThemedText>
