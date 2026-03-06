@@ -108,7 +108,14 @@ export function ReviewCard({
       <View style={styles.header}>
         <Pressable onPress={onUserPress} style={styles.userInfo}>
           <View style={styles.avatar}>
-            <Feather name="user" size={20} color={Colors.dark.textSecondary} />
+            {review.user?.avatarUrl != null && review.user.avatarUrl.trim().length > 0 ? (
+              <Image
+                source={{ uri: review.user.avatarUrl.trim() }}
+                style={{ width: 40, height: 40, borderRadius: 20 }}
+              />
+            ) : (
+              <Feather name="user" size={20} color={Colors.dark.textSecondary} />
+            )}
           </View>
           <View style={styles.userDetails}>
             <ThemedText style={styles.displayName}>
