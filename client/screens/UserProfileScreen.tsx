@@ -17,6 +17,23 @@ import { Colors, Spacing, BorderRadius } from "@/constants/theme";
 import type { Review, User, UserStats, Bookmark } from "@/types";
 import type { RootStackParamList } from "@/navigation/RootStackNavigator";
 
+interface BadgeDef {
+  id: string;
+  icon: string;
+  title: string;
+  description: string;
+}
+
+const BADGE_CATALOG: BadgeDef[] = [
+  { id: "the_debut", icon: "edit-3", title: "The Debut", description: "Log your first concert" },
+  { id: "concert_fan", icon: "music", title: "Concert Fan", description: "Attend 5 concerts" },
+  { id: "concert_enthusiast", icon: "award", title: "Concert Enthusiast", description: "Attend 10 concerts" },
+  { id: "super_fan", icon: "star", title: "Super Fan", description: "Attend 25 concerts" },
+  { id: "venue_vanguard", icon: "map-pin", title: "Venue Vanguard", description: "Visit 5 different venues" },
+  { id: "variety_seeker", icon: "users", title: "Variety Seeker", description: "See 5 different artists" },
+  { id: "social_butterfly", icon: "heart", title: "Social Butterfly", description: "Follow 10 users" },
+];
+
 interface ReviewFromAPI {
   id: string;
   userId: string;
@@ -69,6 +86,7 @@ export default function UserProfileScreen() {
   const [followingCount, setFollowingCount] = useState(0);
   const [isFollowing, setIsFollowing] = useState(false);
   const [isFollowLoading, setIsFollowLoading] = useState(false);
+  const [earnedBadgeIds, setEarnedBadgeIds] = useState<Set<string>>(new Set());
 
   const isOwnProfile = currentUser?.id === user.id;
 
@@ -77,10 +95,11 @@ export default function UserProfileScreen() {
       const reviewsUrl = new URL("/api/reviews", getApiUrl());
       reviewsUrl.searchParams.set("userId", user.id);
       
-      const [reviewsResponse, userResponse, wishlistResponse] = await Promise.all([
+      const [reviewsResponse, userResponse, wishlistResponse, badgesResponse] = await Promise.all([
         fetch(reviewsUrl.toString()),
         fetch(`${getApiUrl()}/api/users/${user.id}`),
         fetch(`${getApiUrl()}/api/users/${user.id}/wishlist`),
+        fetch(`${getApiUrl()}/api/users/${user.id}/badges`),
       ]);
 
       if (reviewsResponse.ok) {
@@ -131,6 +150,11 @@ export default function UserProfileScreen() {
       if (wishlistResponse.ok) {
         const wishlistData = await wishlistResponse.json();
         setBookmarks(wishlistData.bookmarks || []);
+      }
+
+      if (badgesResponse.ok) {
+        const badgesData = await badgesResponse.json();
+        setEarnedBadgeIds(new Set(badgesData.badges.map((b: any) => b.badgeId)));
       }
 
       // Check if current user is following this user
@@ -269,6 +293,44 @@ export default function UserProfileScreen() {
           <ThemedText style={styles.statNumber}>{stats.uniqueVenues}</ThemedText>
           <ThemedText style={styles.statLabel}>Venues</ThemedText>
         </View>
+      </View>
+
+      <ThemedText style={styles.sectionTitle}>Accomplishments</ThemedText>
+      <View style={styles.accomplishmentsGrid}>
+        {BADGE_CATALOG.map((badge) => {
+          const achieved = earnedBadgeIds.has(badge.id);
+          return (
+            <View
+              key={badge.id}
+              style={[
+                styles.accomplishmentItem,
+                !achieved && styles.accomplishmentLocked,
+              ]}
+            >
+              <View
+                style={[
+                  styles.accomplishmentIcon,
+                  achieved && styles.accomplishmentIconAchieved,
+                ]}
+              >
+                <Feather
+                  name={badge.icon as any}
+                  size={20}
+                  color={achieved ? Colors.dark.backgroundRoot : Colors.dark.textSecondary}
+                />
+              </View>
+              <ThemedText
+                style={[
+                  styles.accomplishmentTitle,
+                  !achieved && styles.accomplishmentTitleLocked,
+                ]}
+                numberOfLines={1}
+              >
+                {badge.title}
+              </ThemedText>
+            </View>
+          );
+        })}
       </View>
 
       {bookmarks.length > 0 ? (
@@ -497,6 +559,39 @@ const styles = StyleSheet.create({
     alignSelf: "flex-start",
     marginTop: Spacing["2xl"],
     marginBottom: Spacing.md,
+  },
+  accomplishmentsGrid: {
+    flexDirection: "row",
+    flexWrap: "wrap",
+    gap: Spacing.sm,
+    width: "100%",
+  },
+  accomplishmentItem: {
+    alignItems: "center",
+    width: 72,
+    gap: Spacing.xs,
+  },
+  accomplishmentLocked: {
+    opacity: 0.4,
+  },
+  accomplishmentIcon: {
+    width: 44,
+    height: 44,
+    borderRadius: 22,
+    backgroundColor: Colors.dark.backgroundSecondary,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  accomplishmentIconAchieved: {
+    backgroundColor: Colors.dark.primary,
+  },
+  accomplishmentTitle: {
+    fontSize: 11,
+    color: Colors.dark.text,
+    textAlign: "center",
+  },
+  accomplishmentTitleLocked: {
+    color: Colors.dark.textSecondary,
   },
   wishlistContainer: {
     width: "100%",

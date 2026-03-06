@@ -38,13 +38,22 @@ interface FollowCounts {
   following: number;
 }
 
-interface Accomplishment {
+interface BadgeDef {
   id: string;
   icon: string;
   title: string;
   description: string;
-  achieved: boolean;
 }
+
+const BADGE_CATALOG: BadgeDef[] = [
+  { id: "the_debut", icon: "edit-3", title: "The Debut", description: "Log your first concert" },
+  { id: "concert_fan", icon: "music", title: "Concert Fan", description: "Attend 5 concerts" },
+  { id: "concert_enthusiast", icon: "award", title: "Concert Enthusiast", description: "Attend 10 concerts" },
+  { id: "super_fan", icon: "star", title: "Super Fan", description: "Attend 25 concerts" },
+  { id: "venue_vanguard", icon: "map-pin", title: "Venue Vanguard", description: "Visit 5 different venues" },
+  { id: "variety_seeker", icon: "users", title: "Variety Seeker", description: "See 5 different artists" },
+  { id: "social_butterfly", icon: "heart", title: "Social Butterfly", description: "Follow 10 users" },
+];
 
 interface ReviewFromAPI {
   id: string;
@@ -88,46 +97,9 @@ export default function ProfileScreen() {
   const [bookmarks, setBookmarks] = useState<Bookmark[]>([]);
   const [stats, setStats] = useState<UserStats>({ concerts: 0, artists: 0, venues: 0 });
   const [followCounts, setFollowCounts] = useState<FollowCounts>({ followers: 0, following: 0 });
+  const [earnedBadgeIds, setEarnedBadgeIds] = useState<Set<string>>(new Set());
   const [isLoading, setIsLoading] = useState(true);
   const [isRefreshing, setIsRefreshing] = useState(false);
-
-  const accomplishments: Accomplishment[] = [
-    {
-      id: "first_review",
-      icon: "edit-3",
-      title: "First Review",
-      description: "Log your first concert",
-      achieved: stats.concerts >= 1,
-    },
-    {
-      id: "five_concerts",
-      icon: "music",
-      title: "Concert Fan",
-      description: "Attend 5 concerts",
-      achieved: stats.concerts >= 5,
-    },
-    {
-      id: "ten_concerts",
-      icon: "award",
-      title: "Concert Enthusiast",
-      description: "Attend 10 concerts",
-      achieved: stats.concerts >= 10,
-    },
-    {
-      id: "five_artists",
-      icon: "users",
-      title: "Variety Seeker",
-      description: "See 5 different artists",
-      achieved: stats.artists >= 5,
-    },
-    {
-      id: "five_venues",
-      icon: "map-pin",
-      title: "Venue Explorer",
-      description: "Visit 5 different venues",
-      achieved: stats.venues >= 5,
-    },
-  ];
 
   const loadUserData = useCallback(async (shouldRefreshUser: boolean = false) => {
     if (!user?.id) return;
@@ -137,18 +109,24 @@ export default function ProfileScreen() {
         await refreshUser();
       }
       
-      const [userResponse, reviewsResponse, bookmarksResponse] = await Promise.all([
+      const [userResponse, reviewsResponse, bookmarksResponse, badgesResponse] = await Promise.all([
         fetch(`${getApiUrl()}/api/users/${user.id}`),
         fetch(`${getApiUrl()}/api/reviews?userId=${user.id}`),
         fetch(`${getApiUrl()}/api/bookmarks`, {
           headers: { "x-user-id": user.id },
         }),
+        fetch(`${getApiUrl()}/api/users/${user.id}/badges`),
       ]);
 
       if (userResponse.ok) {
         const userData = await userResponse.json();
         setStats(userData.stats);
         setFollowCounts(userData.followCounts);
+      }
+
+      if (badgesResponse.ok) {
+        const badgesData = await badgesResponse.json();
+        setEarnedBadgeIds(new Set(badgesData.badges.map((b: any) => b.badgeId)));
       }
 
       if (reviewsResponse.ok) {
@@ -341,37 +319,40 @@ export default function ProfileScreen() {
 
       <ThemedText style={styles.sectionTitle}>Accomplishments</ThemedText>
       <View style={styles.accomplishmentsGrid}>
-        {accomplishments.map((item) => (
-          <View
-            key={item.id}
-            style={[
-              styles.accomplishmentItem,
-              !item.achieved && styles.accomplishmentLocked,
-            ]}
-          >
+        {BADGE_CATALOG.map((badge) => {
+          const achieved = earnedBadgeIds.has(badge.id);
+          return (
             <View
+              key={badge.id}
               style={[
-                styles.accomplishmentIcon,
-                item.achieved && styles.accomplishmentIconAchieved,
+                styles.accomplishmentItem,
+                !achieved && styles.accomplishmentLocked,
               ]}
             >
-              <Feather
-                name={item.icon as any}
-                size={20}
-                color={item.achieved ? Colors.dark.backgroundRoot : Colors.dark.textSecondary}
-              />
+              <View
+                style={[
+                  styles.accomplishmentIcon,
+                  achieved && styles.accomplishmentIconAchieved,
+                ]}
+              >
+                <Feather
+                  name={badge.icon as any}
+                  size={20}
+                  color={achieved ? Colors.dark.backgroundRoot : Colors.dark.textSecondary}
+                />
+              </View>
+              <ThemedText
+                style={[
+                  styles.accomplishmentTitle,
+                  !achieved && styles.accomplishmentTitleLocked,
+                ]}
+                numberOfLines={1}
+              >
+                {badge.title}
+              </ThemedText>
             </View>
-            <ThemedText
-              style={[
-                styles.accomplishmentTitle,
-                !item.achieved && styles.accomplishmentTitleLocked,
-              ]}
-              numberOfLines={1}
-            >
-              {item.title}
-            </ThemedText>
-          </View>
-        ))}
+          );
+        })}
       </View>
 
       {bookmarks.length > 0 ? (

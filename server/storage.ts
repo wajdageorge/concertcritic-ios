@@ -1,4 +1,4 @@
-import { type User, type InsertUser, type Review, type InsertReview, type Venue, type Comment, type InsertComment, type Bookmark, type InsertBookmark, users, reviews, venues, followers, likes, comments, bookmarks } from "@shared/schema";
+import { type User, type InsertUser, type Review, type InsertReview, type Venue, type Comment, type InsertComment, type Bookmark, type InsertBookmark, type UserBadge, users, reviews, venues, followers, likes, comments, bookmarks, userBadges } from "@shared/schema";
 import { db } from "./db";
 import { eq, and, sql, ilike, desc, count, countDistinct } from "drizzle-orm";
 
@@ -49,6 +49,8 @@ export interface IStorage {
   isBookmarked(userId: string, eventId: string): Promise<boolean>;
   getFriendsGoingToEvent(userId: string, eventId: string): Promise<User[]>;
   updatePushToken(userId: string, token: string): Promise<void>;
+  getUserBadges(userId: string): Promise<UserBadge[]>;
+  checkAndAwardBadges(userId: string): Promise<void>;
 }
 
 export class DatabaseStorage implements IStorage {
@@ -443,6 +445,54 @@ export class DatabaseStorage implements IStorage {
       .update(users)
       .set({ expoPushToken: token })
       .where(eq(users.id, userId));
+  }
+
+  async getUserBadges(userId: string): Promise<UserBadge[]> {
+    return db
+      .select()
+      .from(userBadges)
+      .where(eq(userBadges.userId, userId))
+      .orderBy(desc(userBadges.earnedAt));
+  }
+
+  async checkAndAwardBadges(userId: string): Promise<void> {
+    const existingBadges = await this.getUserBadges(userId);
+    const earnedIds = new Set(existingBadges.map(b => b.badgeId));
+
+    const stats = await this.getUserStats(userId);
+    const followCounts = await this.getFollowCounts(userId);
+
+    const badgesToAward: string[] = [];
+
+    if (!earnedIds.has("the_debut") && stats.concerts >= 1) {
+      badgesToAward.push("the_debut");
+    }
+    if (!earnedIds.has("concert_fan") && stats.concerts >= 5) {
+      badgesToAward.push("concert_fan");
+    }
+    if (!earnedIds.has("concert_enthusiast") && stats.concerts >= 10) {
+      badgesToAward.push("concert_enthusiast");
+    }
+    if (!earnedIds.has("super_fan") && stats.concerts >= 25) {
+      badgesToAward.push("super_fan");
+    }
+    if (!earnedIds.has("venue_vanguard") && stats.venues >= 5) {
+      badgesToAward.push("venue_vanguard");
+    }
+    if (!earnedIds.has("variety_seeker") && stats.artists >= 5) {
+      badgesToAward.push("variety_seeker");
+    }
+    if (!earnedIds.has("social_butterfly") && followCounts.following >= 10) {
+      badgesToAward.push("social_butterfly");
+    }
+
+    for (const badgeId of badgesToAward) {
+      try {
+        await db.insert(userBadges).values({ userId, badgeId }).onConflictDoNothing();
+      } catch (error) {
+        console.error(`Failed to award badge ${badgeId}:`, error);
+      }
+    }
   }
 }
 

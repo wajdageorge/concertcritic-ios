@@ -645,6 +645,9 @@ export async function registerRoutes(app: Express): Promise<Server> {
   app.post("/api/reviews", async (req, res) => {
     try {
       const review = await storage.createReview(req.body);
+      storage.checkAndAwardBadges(review.userId).catch(err => 
+        console.error("Badge check failed:", err)
+      );
       return res.json({ review });
     } catch (error) {
       console.error("Create review error:", error);
@@ -799,6 +802,10 @@ export async function registerRoutes(app: Express): Promise<Server> {
       }
 
       await storage.followUser(followerId, userId);
+
+      storage.checkAndAwardBadges(followerId).catch(err => 
+        console.error("Badge check failed:", err)
+      );
 
       const followerUser = await storage.getUser(followerId);
       if (followerUser) {
@@ -973,6 +980,17 @@ export async function registerRoutes(app: Express): Promise<Server> {
   });
 
   // User wishlist (public)
+  app.get("/api/users/:id/badges", async (req, res) => {
+    try {
+      await storage.checkAndAwardBadges(req.params.id);
+      const badges = await storage.getUserBadges(req.params.id);
+      return res.json({ badges });
+    } catch (error) {
+      console.error("Get user badges error:", error);
+      return res.status(500).json({ error: "Failed to get badges" });
+    }
+  });
+
   app.get("/api/users/:id/wishlist", async (req, res) => {
     try {
       const bookmarksList = await storage.getBookmarksByUser(req.params.id);
