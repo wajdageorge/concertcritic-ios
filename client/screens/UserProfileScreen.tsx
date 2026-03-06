@@ -578,7 +578,7 @@ const styles = StyleSheet.create({
     flexDirection: "row",
     flexWrap: "wrap",
     width: "100%",
-    justifyContent: "space-around",
+    justifyContent: "space-between",
     rowGap: Spacing.md,
   },
   wishlistContainer: {

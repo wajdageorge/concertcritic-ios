@@ -13,23 +13,23 @@ export interface BadgeDef {
 }
 
 export const BADGE_CATALOG: BadgeDef[] = [
-  { id: "the_debut", icon: "edit-3", title: "The Debut", description: "Commemorating your first logged show" },
-  { id: "concert_fan", icon: "music", title: "Concert Fan", description: "You've attended 5 live concerts" },
-  { id: "concert_enthusiast", icon: "award", title: "Concert Enthusiast", description: "A milestone of 10 concerts attended" },
-  { id: "super_fan", icon: "star", title: "Super Fan", description: "An incredible 25 concerts under your belt" },
-  { id: "venue_vanguard", icon: "map-pin", title: "Venue Vanguard", description: "Explored 5 different venues" },
-  { id: "variety_seeker", icon: "users", title: "Variety Seeker", description: "Seen 5 different artists perform" },
-  { id: "social_butterfly", icon: "heart", title: "Social Butterfly", description: "Connected with 10 fellow fans" },
+  { id: "the_debut", icon: "edit-3", title: "The Debut", description: "You never forget your first time. This badge commemorates the start of your live music journal." },
+  { id: "concert_fan", icon: "music", title: "Concert Fan", description: "You've attended 5 live concerts and earned your place in the crowd." },
+  { id: "concert_enthusiast", icon: "award", title: "Concert Enthusiast", description: "A milestone of 10 concerts attended. You live for the encore." },
+  { id: "super_fan", icon: "star", title: "Super Fan", description: "An incredible 25 concerts under your belt. You are the main character." },
+  { id: "venue_vanguard", icon: "map-pin", title: "Venue Vanguard", description: "You're a regular at the local spots. You know the best views and the shortest lines." },
+  { id: "variety_seeker", icon: "users", title: "Variety Seeker", description: "Seen 5 different artists perform. Your taste is as diverse as a festival lineup." },
+  { id: "social_butterfly", icon: "heart", title: "Social Butterfly", description: "Connected with 10 fellow fans. Music is better with friends." },
 ];
 
 const BADGE_REQUIREMENTS: Record<string, string> = {
-  the_debut: "Log your first concert review",
-  concert_fan: "Attend and log 5 concerts",
-  concert_enthusiast: "Attend and log 10 concerts",
-  super_fan: "Attend and log 25 concerts",
-  venue_vanguard: "Visit 5 different venues",
-  variety_seeker: "See 5 different artists",
-  social_butterfly: "Follow 10 users",
+  the_debut: "Log 1 concert to unlock",
+  concert_fan: "Log 5 concerts to unlock",
+  concert_enthusiast: "Log 10 concerts to unlock",
+  super_fan: "Log 25 concerts to unlock",
+  venue_vanguard: "Visit 5 unique venues to unlock",
+  variety_seeker: "See 5 different artists to unlock",
+  social_butterfly: "Follow 10 users to unlock",
 };
 
 interface BadgeItemProps {
