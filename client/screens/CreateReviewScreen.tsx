@@ -474,7 +474,7 @@ export default function CreateReviewScreen() {
         </View>
 
         <FlatList
-          data={searchResults.length > 0 ? searchResults : MOCK_CONCERTS}
+          data={searchResults}
           renderItem={({ item, index }) => (
             <Animated.View entering={FadeInDown.delay(index * 30).springify()}>
               <ConcertEventCard
