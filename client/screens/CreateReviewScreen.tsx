@@ -25,7 +25,7 @@ import { ConcertEventCard } from "@/components/ConcertEventCard";
 import { RatingStars } from "@/components/RatingStars";
 import { Button } from "@/components/Button";
 import { useAuth } from "@/context/AuthContext";
-import { storage, MOCK_CONCERTS } from "@/lib/storage";
+import { storage } from "@/lib/storage";
 import { getApiUrl } from "@/lib/query-client";
 import { Colors, Spacing, BorderRadius } from "@/constants/theme";
 import type { ConcertEvent, Review, RatingBreakdown } from "@/types";
@@ -135,7 +135,7 @@ export default function CreateReviewScreen() {
     }
   }, [ratings.performance, ratings.soundQuality, ratings.venue, ratings.valueForMoney]);
 
-  const searchConcerts = useCallback(async (query: string, year?: number | null, city?: string) => {
+  const searchConcerts = useCallback(async (query: string, year?: number | null, city?: string, date?: Date) => {
     if (!query.trim()) {
       setSearchResults([]);
       return;
@@ -145,7 +145,12 @@ export default function CreateReviewScreen() {
     try {
       const url = new URL("/api/setlist/search", getApiUrl());
       url.searchParams.set("artistName", query);
-      if (year) {
+      if (date) {
+        const dd = String(date.getDate()).padStart(2, "0");
+        const mm = String(date.getMonth() + 1).padStart(2, "0");
+        const yyyy = date.getFullYear();
+        url.searchParams.set("date", `${dd}-${mm}-${yyyy}`);
+      } else if (year) {
         url.searchParams.set("year", String(year));
       }
       if (city?.trim()) {
@@ -154,36 +159,10 @@ export default function CreateReviewScreen() {
 
       const response = await fetch(url.toString());
       const data = await response.json();
-
-      if (data.setlists && data.setlists.length > 0) {
-        setSearchResults(data.setlists);
-      } else {
-        let filtered = MOCK_CONCERTS.filter(
-          (c) =>
-            c.artistName.toLowerCase().includes(query.toLowerCase()) ||
-            c.venueName.toLowerCase().includes(query.toLowerCase())
-        );
-        if (year) {
-          filtered = filtered.filter(c => new Date(c.date).getFullYear() === year);
-        }
-        if (city?.trim()) {
-          filtered = filtered.filter(c => 
-            c.city?.toLowerCase().includes(city.toLowerCase())
-          );
-        }
-        setSearchResults(filtered);
-      }
+      setSearchResults(data.setlists || []);
     } catch (error) {
       console.error("Search failed:", error);
-      let filtered = MOCK_CONCERTS.filter(
-        (c) =>
-          c.artistName.toLowerCase().includes(query.toLowerCase()) ||
-          c.venueName.toLowerCase().includes(query.toLowerCase())
-      );
-      if (year) {
-        filtered = filtered.filter(c => new Date(c.date).getFullYear() === year);
-      }
-      setSearchResults(filtered);
+      setSearchResults([]);
     } finally {
       setIsSearching(false);
     }
@@ -191,11 +170,11 @@ export default function CreateReviewScreen() {
   
   useEffect(() => {
     if (debouncedSearchQuery.trim()) {
-      searchConcerts(debouncedSearchQuery, selectedYear, debouncedCityFilter);
+      searchConcerts(debouncedSearchQuery, selectedYear, debouncedCityFilter, selectedDate);
     } else {
       setSearchResults([]);
     }
-  }, [debouncedSearchQuery, debouncedCityFilter, selectedYear, searchConcerts]);
+  }, [debouncedSearchQuery, debouncedCityFilter, selectedYear, selectedDate, searchConcerts]);
 
   React.useLayoutEffect(() => {
     navigation.setOptions({

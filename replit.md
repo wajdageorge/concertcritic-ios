@@ -317,6 +317,14 @@ shared/
     - expo_push_token column added to users table
   - New API endpoints: GET /api/users/:id/wishlist, GET /api/events/:eventId/friends-going, POST /api/push-token
 
+- March 2026: Photo Uploads & Search Refinements (v4.2.1)
+  - Re-enabled photo uploads: PUT /api/reviews/:id now accepts optional photos array
+  - POST /api/upload/multiple returns full URL, filename, and file type (image/video)
+  - Concert search accuracy: date parameter (dd-MM-yyyy) passed to setlist.fm when selectedDate present
+  - Overall rating correctly calculated as half-star rounded average of sub-ratings
+  - Removed MOCK_CONCERTS fallback from CreateReviewScreen (real API only)
+  - Schema already has photos column (JSONB text array) in reviews table
+
 ## User Preferences
 
 - Dark mode only (strict)

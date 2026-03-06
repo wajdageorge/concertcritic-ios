@@ -210,7 +210,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
   });
 
   app.get("/api/setlist/search", async (req, res) => {
-    const { artistName, venueName, cityName, page = "1", year, stateCode, countryCode } = req.query;
+    const { artistName, venueName, cityName, page = "1", year, date, stateCode, countryCode } = req.query;
 
     if (!artistName || typeof artistName !== "string") {
       return res.status(400).json({ error: "Artist name is required" });
@@ -227,7 +227,9 @@ export async function registerRoutes(app: Express): Promise<Server> {
       url.searchParams.set("p", String(page));
       url.searchParams.set("sort", "eventDate");
       
-      if (year && typeof year === "string") {
+      if (date && typeof date === "string") {
+        url.searchParams.set("date", date);
+      } else if (year && typeof year === "string") {
         url.searchParams.set("year", year);
       }
       if (venueName && typeof venueName === "string") {
@@ -697,12 +699,13 @@ export async function registerRoutes(app: Express): Promise<Server> {
 
   app.put("/api/reviews/:id", async (req, res) => {
     try {
-      const { rating, content, ratings } = req.body;
+      const { rating, content, ratings, photos } = req.body;
       const updateData: any = {};
       
       if (rating !== undefined) updateData.rating = rating;
       if (content !== undefined) updateData.content = content;
       if (ratings !== undefined) updateData.ratings = ratings;
+      if (photos !== undefined) updateData.photos = photos;
       
       const updated = await storage.updateReview(req.params.id, updateData);
       if (!updated) {
