@@ -89,7 +89,7 @@ export function BadgeItem({ badge, achieved, earnedAt, username }: BadgeItemProp
         </View>
         <ThemedText
           style={[styles.badgeName, !achieved && styles.badgeNameLocked]}
-          numberOfLines={1}
+          numberOfLines={2}
         >
           {badge.title}
         </ThemedText>
@@ -160,9 +160,9 @@ export function BadgeItem({ badge, achieved, earnedAt, username }: BadgeItemProp
 const styles = StyleSheet.create({
   item: {
     alignItems: "center",
-    width: "30%",
+    width: "31%",
     paddingVertical: Spacing.md,
-    paddingHorizontal: Spacing.xs,
+    paddingHorizontal: 2,
   },
   iconCircle: {
     width: 56,
