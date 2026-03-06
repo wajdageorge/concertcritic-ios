@@ -22,6 +22,7 @@ import { SkeletonLoader } from "@/components/SkeletonLoader";
 import { ThemedText } from "@/components/ThemedText";
 import { useAuth } from "@/context/AuthContext";
 import { getApiUrl } from "@/lib/query-client";
+import { BadgeItem, BADGE_CATALOG } from "@/components/BadgeItem";
 import { Colors, Spacing, BorderRadius } from "@/constants/theme";
 import type { Review, Bookmark } from "@/types";
 import type { NativeStackNavigationProp } from "@react-navigation/native-stack";
@@ -38,22 +39,6 @@ interface FollowCounts {
   following: number;
 }
 
-interface BadgeDef {
-  id: string;
-  icon: string;
-  title: string;
-  description: string;
-}
-
-const BADGE_CATALOG: BadgeDef[] = [
-  { id: "the_debut", icon: "edit-3", title: "The Debut", description: "Log your first concert" },
-  { id: "concert_fan", icon: "music", title: "Concert Fan", description: "Attend 5 concerts" },
-  { id: "concert_enthusiast", icon: "award", title: "Concert Enthusiast", description: "Attend 10 concerts" },
-  { id: "super_fan", icon: "star", title: "Super Fan", description: "Attend 25 concerts" },
-  { id: "venue_vanguard", icon: "map-pin", title: "Venue Vanguard", description: "Visit 5 different venues" },
-  { id: "variety_seeker", icon: "users", title: "Variety Seeker", description: "See 5 different artists" },
-  { id: "social_butterfly", icon: "heart", title: "Social Butterfly", description: "Follow 10 users" },
-];
 
 interface ReviewFromAPI {
   id: string;
@@ -319,40 +304,14 @@ export default function ProfileScreen() {
 
       <ThemedText style={styles.sectionTitle}>Accomplishments</ThemedText>
       <View style={styles.accomplishmentsGrid}>
-        {BADGE_CATALOG.map((badge) => {
-          const achieved = earnedBadgeIds.has(badge.id);
-          return (
-            <View
-              key={badge.id}
-              style={[
-                styles.accomplishmentItem,
-                !achieved && styles.accomplishmentLocked,
-              ]}
-            >
-              <View
-                style={[
-                  styles.accomplishmentIcon,
-                  achieved && styles.accomplishmentIconAchieved,
-                ]}
-              >
-                <Feather
-                  name={badge.icon as any}
-                  size={20}
-                  color={achieved ? Colors.dark.backgroundRoot : Colors.dark.textSecondary}
-                />
-              </View>
-              <ThemedText
-                style={[
-                  styles.accomplishmentTitle,
-                  !achieved && styles.accomplishmentTitleLocked,
-                ]}
-                numberOfLines={1}
-              >
-                {badge.title}
-              </ThemedText>
-            </View>
-          );
-        })}
+        {BADGE_CATALOG.map((badge) => (
+          <BadgeItem
+            key={badge.id}
+            badge={badge}
+            achieved={earnedBadgeIds.has(badge.id)}
+            username={user?.username}
+          />
+        ))}
       </View>
 
       {bookmarks.length > 0 ? (
@@ -681,40 +640,8 @@ const styles = StyleSheet.create({
   accomplishmentsGrid: {
     flexDirection: "row",
     flexWrap: "wrap",
-    justifyContent: "space-between",
     width: "100%",
     gap: Spacing.sm,
-  },
-  accomplishmentItem: {
-    width: "31%",
-    alignItems: "center",
-    backgroundColor: Colors.dark.backgroundSecondary,
-    borderRadius: BorderRadius.md,
-    padding: Spacing.md,
-  },
-  accomplishmentLocked: {
-    opacity: 0.5,
-  },
-  accomplishmentIcon: {
-    width: 40,
-    height: 40,
-    borderRadius: 20,
-    backgroundColor: Colors.dark.backgroundTertiary,
-    alignItems: "center",
-    justifyContent: "center",
-    marginBottom: Spacing.sm,
-  },
-  accomplishmentIconAchieved: {
-    backgroundColor: Colors.dark.primary,
-  },
-  accomplishmentTitle: {
-    fontSize: 12,
-    fontWeight: "600",
-    color: Colors.dark.text,
-    textAlign: "center",
-  },
-  accomplishmentTitleLocked: {
-    color: Colors.dark.textSecondary,
   },
   wishlistContainer: {
     width: "100%",

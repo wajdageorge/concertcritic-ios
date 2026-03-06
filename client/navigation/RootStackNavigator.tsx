@@ -22,7 +22,7 @@ export type RootStackParamList = {
   CreateReview: { concert?: ConcertEvent } | undefined;
   EditReview: { review: Review };
   EditProfile: undefined;
-  UserProfile: { user: User };
+  UserProfile: { user: User; username?: string };
   ReviewDetail: { review: Review; reviewId?: string };
   VenueDetail: { venueId: string; venueName: string };
   FollowList: { userId: string; type: "followers" | "following" };

@@ -31,6 +31,7 @@ const linking = {
   config: {
     screens: {
       ReviewDetail: "review/:reviewId",
+      UserProfile: "profile/:username",
     },
   },
 };

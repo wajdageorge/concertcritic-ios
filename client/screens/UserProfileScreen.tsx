@@ -13,26 +13,11 @@ import { ThemedText } from "@/components/ThemedText";
 import { Button } from "@/components/Button";
 import { useAuth } from "@/context/AuthContext";
 import { getApiUrl } from "@/lib/query-client";
+import { BadgeItem, BADGE_CATALOG } from "@/components/BadgeItem";
 import { Colors, Spacing, BorderRadius } from "@/constants/theme";
 import type { Review, User, UserStats, Bookmark } from "@/types";
 import type { RootStackParamList } from "@/navigation/RootStackNavigator";
 
-interface BadgeDef {
-  id: string;
-  icon: string;
-  title: string;
-  description: string;
-}
-
-const BADGE_CATALOG: BadgeDef[] = [
-  { id: "the_debut", icon: "edit-3", title: "The Debut", description: "Log your first concert" },
-  { id: "concert_fan", icon: "music", title: "Concert Fan", description: "Attend 5 concerts" },
-  { id: "concert_enthusiast", icon: "award", title: "Concert Enthusiast", description: "Attend 10 concerts" },
-  { id: "super_fan", icon: "star", title: "Super Fan", description: "Attend 25 concerts" },
-  { id: "venue_vanguard", icon: "map-pin", title: "Venue Vanguard", description: "Visit 5 different venues" },
-  { id: "variety_seeker", icon: "users", title: "Variety Seeker", description: "See 5 different artists" },
-  { id: "social_butterfly", icon: "heart", title: "Social Butterfly", description: "Follow 10 users" },
-];
 
 interface ReviewFromAPI {
   id: string;
@@ -73,8 +58,10 @@ export default function UserProfileScreen() {
   const headerHeight = useHeaderHeight();
   const insets = useSafeAreaInsets();
   const { user: currentUser } = useAuth();
-  const { user } = route.params;
+  const { user: paramUser, username: paramUsername } = route.params;
 
+  const [user, setUser] = useState<User | null>(paramUser || null);
+  const [userNotFound, setUserNotFound] = useState(false);
   const [reviews, setReviews] = useState<Review[]>([]);
   const [bookmarks, setBookmarks] = useState<Bookmark[]>([]);
   const [stats, setStats] = useState<UserStats>({
@@ -88,9 +75,34 @@ export default function UserProfileScreen() {
   const [isFollowLoading, setIsFollowLoading] = useState(false);
   const [earnedBadgeIds, setEarnedBadgeIds] = useState<Set<string>>(new Set());
 
-  const isOwnProfile = currentUser?.id === user.id;
+  const isOwnProfile = currentUser?.id === user?.id;
+
+  useEffect(() => {
+    if (!user && paramUsername) {
+      (async () => {
+        try {
+          const res = await fetch(`${getApiUrl()}/api/users/search?q=${encodeURIComponent(paramUsername)}`);
+          if (res.ok) {
+            const data = await res.json();
+            const found = data.users?.find((u: any) => u.username === paramUsername);
+            if (found) {
+              setUser(found);
+            } else {
+              setUserNotFound(true);
+            }
+          } else {
+            setUserNotFound(true);
+          }
+        } catch (error) {
+          console.error("Failed to load user from deep link:", error);
+          setUserNotFound(true);
+        }
+      })();
+    }
+  }, [paramUsername, user]);
 
   const loadUserData = useCallback(async () => {
+    if (!user) return;
     try {
       const reviewsUrl = new URL("/api/reviews", getApiUrl());
       reviewsUrl.searchParams.set("userId", user.id);
@@ -170,10 +182,10 @@ export default function UserProfileScreen() {
     } catch (error) {
       console.error("Failed to load user data:", error);
     }
-  }, [user.id, currentUser, isOwnProfile]);
+  }, [user?.id, currentUser, isOwnProfile]);
 
   const handleFollowToggle = async () => {
-    if (!currentUser || isOwnProfile) return;
+    if (!user || !currentUser || isOwnProfile) return;
 
     setIsFollowLoading(true);
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
@@ -200,6 +212,26 @@ export default function UserProfileScreen() {
   useEffect(() => {
     loadUserData();
   }, [loadUserData]);
+
+  if (userNotFound) {
+    return (
+      <View style={[styles.profileHeader, { paddingTop: headerHeight + Spacing.xl, flex: 1, justifyContent: "center", alignItems: "center" }]}>
+        <Feather name="user-x" size={48} color={Colors.dark.textSecondary} />
+        <ThemedText style={{ fontSize: 18, fontWeight: "600", color: Colors.dark.text, marginTop: Spacing.md }}>User not found</ThemedText>
+        <Pressable onPress={() => navigation.goBack()} style={{ marginTop: Spacing.lg }} testID="button-go-back">
+          <ThemedText style={{ color: Colors.dark.primary, fontSize: 16 }}>Go Back</ThemedText>
+        </Pressable>
+      </View>
+    );
+  }
+
+  if (!user) {
+    return (
+      <View style={[styles.profileHeader, { paddingTop: headerHeight + Spacing.xl, flex: 1, justifyContent: "center", alignItems: "center" }]}>
+        <ActivityIndicator size="large" color={Colors.dark.primary} />
+      </View>
+    );
+  }
 
   const renderHeader = () => (
     <View style={styles.profileHeader}>
@@ -297,40 +329,14 @@ export default function UserProfileScreen() {
 
       <ThemedText style={styles.sectionTitle}>Accomplishments</ThemedText>
       <View style={styles.accomplishmentsGrid}>
-        {BADGE_CATALOG.map((badge) => {
-          const achieved = earnedBadgeIds.has(badge.id);
-          return (
-            <View
-              key={badge.id}
-              style={[
-                styles.accomplishmentItem,
-                !achieved && styles.accomplishmentLocked,
-              ]}
-            >
-              <View
-                style={[
-                  styles.accomplishmentIcon,
-                  achieved && styles.accomplishmentIconAchieved,
-                ]}
-              >
-                <Feather
-                  name={badge.icon as any}
-                  size={20}
-                  color={achieved ? Colors.dark.backgroundRoot : Colors.dark.textSecondary}
-                />
-              </View>
-              <ThemedText
-                style={[
-                  styles.accomplishmentTitle,
-                  !achieved && styles.accomplishmentTitleLocked,
-                ]}
-                numberOfLines={1}
-              >
-                {badge.title}
-              </ThemedText>
-            </View>
-          );
-        })}
+        {BADGE_CATALOG.map((badge) => (
+          <BadgeItem
+            key={badge.id}
+            badge={badge}
+            achieved={earnedBadgeIds.has(badge.id)}
+            username={user.username}
+          />
+        ))}
       </View>
 
       {bookmarks.length > 0 ? (
@@ -565,33 +571,6 @@ const styles = StyleSheet.create({
     flexWrap: "wrap",
     gap: Spacing.sm,
     width: "100%",
-  },
-  accomplishmentItem: {
-    alignItems: "center",
-    width: 72,
-    gap: Spacing.xs,
-  },
-  accomplishmentLocked: {
-    opacity: 0.4,
-  },
-  accomplishmentIcon: {
-    width: 44,
-    height: 44,
-    borderRadius: 22,
-    backgroundColor: Colors.dark.backgroundSecondary,
-    alignItems: "center",
-    justifyContent: "center",
-  },
-  accomplishmentIconAchieved: {
-    backgroundColor: Colors.dark.primary,
-  },
-  accomplishmentTitle: {
-    fontSize: 11,
-    color: Colors.dark.text,
-    textAlign: "center",
-  },
-  accomplishmentTitleLocked: {
-    color: Colors.dark.textSecondary,
   },
   wishlistContainer: {
     width: "100%",
