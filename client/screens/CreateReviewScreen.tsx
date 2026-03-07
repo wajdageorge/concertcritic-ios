@@ -252,13 +252,22 @@ export default function CreateReviewScreen() {
       }
     }
 
-    const res = await fetch(`${getApiUrl()}/api/upload/multiple`, {
-      method: "POST",
-      body: formData,
-    });
+    const uploadUrl = `${getApiUrl()}/api/upload/multiple`;
+    let res: Response;
+    try {
+      res = await fetch(uploadUrl, {
+        method: "POST",
+        body: formData,
+      });
+    } catch (networkError: any) {
+      console.error("Upload network error:", networkError, "URL:", uploadUrl);
+      throw new Error(`Upload network error: ${networkError.message}`);
+    }
 
     if (!res.ok) {
-      throw new Error("Failed to upload media");
+      const errorText = await res.text().catch(() => "unknown");
+      console.error("Upload server error:", res.status, errorText);
+      throw new Error(`Upload failed (${res.status}): ${errorText}`);
     }
 
     const data = await res.json();
