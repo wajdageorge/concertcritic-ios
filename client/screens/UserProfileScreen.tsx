@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useCallback } from "react";
-import { View, FlatList, StyleSheet, Image, Pressable, ActivityIndicator } from "react-native";
+import { View, FlatList, ScrollView, StyleSheet, Image, Pressable, ActivityIndicator } from "react-native";
 import { useRoute, RouteProp, useNavigation } from "@react-navigation/native";
 import type { NativeStackNavigationProp } from "@react-navigation/native-stack";
 import { useHeaderHeight } from "@react-navigation/elements";
@@ -245,25 +245,22 @@ export default function UserProfileScreen() {
     <View style={styles.profileHeader}>
       <View style={styles.avatarContainer}>
         {avatarUri ? (
-          <View>
+          <View style={styles.avatarWrapper}>
+            {avatarLoading ? (
+              <View style={styles.avatarLoadingOverlay}>
+                <ActivityIndicator size="small" color={Colors.dark.primary} />
+              </View>
+            ) : null}
             <Image
               key={avatarUri}
               source={{ uri: avatarUri }}
               style={styles.avatar}
               resizeMode="cover"
               onLoadStart={() => setAvatarLoading(true)}
-              onLoadEnd={() => setAvatarLoading(false)}
-              onError={(e) => {
-                console.log('User profile avatar load error:', e.nativeEvent.error);
-                setAvatarLoading(false);
-              }}
+              onLoad={() => setAvatarLoading(false)}
+              onError={() => setAvatarLoading(false)}
               testID="user-profile-avatar-image"
             />
-            {avatarLoading ? (
-              <View style={styles.avatarLoadingOverlay}>
-                <ActivityIndicator size="small" color={Colors.dark.primary} />
-              </View>
-            ) : null}
           </View>
         ) : (
           <View style={styles.avatarPlaceholder} testID="user-profile-avatar-placeholder">
@@ -355,31 +352,21 @@ export default function UserProfileScreen() {
       </View>
 
       <ThemedText style={styles.sectionTitle}>Accomplishments</ThemedText>
-      <FlatList
-        data={(() => {
-          const padded = [...BADGE_CATALOG];
-          while (padded.length % 3 !== 0) {
-            padded.push({ id: `empty-${padded.length}`, icon: "", title: "", description: "" });
-          }
-          return padded;
-        })()}
-        numColumns={3}
-        scrollEnabled={false}
-        keyExtractor={(item) => item.id}
-        columnWrapperStyle={styles.accomplishmentsRow}
-        renderItem={({ item: badge }) => (
-          badge.title ? (
-            <BadgeItem
-              badge={badge}
-              achieved={badge.id in earnedBadges}
-              earnedAt={earnedBadges[badge.id]}
-              username={user.username}
-            />
-          ) : (
-            <View style={{ flex: 1 }} />
-          )
-        )}
-      />
+      <ScrollView
+        horizontal
+        showsHorizontalScrollIndicator={false}
+        contentContainerStyle={styles.badgesContainer}
+      >
+        {BADGE_CATALOG.map((badge) => (
+          <BadgeItem
+            key={badge.id}
+            badge={badge}
+            achieved={badge.id in earnedBadges}
+            earnedAt={earnedBadges[badge.id]}
+            username={user.username}
+          />
+        ))}
+      </ScrollView>
 
       {bookmarks.length > 0 ? (
         <>
@@ -482,6 +469,12 @@ const styles = StyleSheet.create({
   avatarContainer: {
     marginBottom: Spacing.lg,
   },
+  avatarWrapper: {
+    width: 100,
+    height: 100,
+    borderRadius: 50,
+    overflow: "hidden",
+  },
   avatar: {
     width: 100,
     height: 100,
@@ -489,10 +482,10 @@ const styles = StyleSheet.create({
   },
   avatarLoadingOverlay: {
     ...StyleSheet.absoluteFillObject,
-    borderRadius: 50,
-    backgroundColor: "rgba(0,0,0,0.3)",
     alignItems: "center",
     justifyContent: "center",
+    backgroundColor: Colors.dark.backgroundSecondary,
+    zIndex: 1,
   },
   avatarPlaceholder: {
     width: 100,
@@ -616,9 +609,10 @@ const styles = StyleSheet.create({
     marginTop: Spacing["2xl"],
     marginBottom: Spacing.md,
   },
-  accomplishmentsRow: {
-    justifyContent: "space-between",
-    marginBottom: Spacing.md,
+  badgesContainer: {
+    flexDirection: "row",
+    paddingVertical: Spacing.sm,
+    gap: Spacing.md,
   },
   wishlistContainer: {
     width: "100%",
