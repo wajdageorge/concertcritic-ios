@@ -216,12 +216,17 @@ export default function ProfileScreen() {
   };
 
   const renderHeader = () => {
+    console.log("DEBUG - Current Avatar URL:", user?.avatarUrl);
+    const avatarUri = user?.avatarUrl && typeof user.avatarUrl === "string" && user.avatarUrl.trim().length > 0
+      ? (user.avatarUrl.trim().startsWith("http") ? user.avatarUrl.trim() : `${getApiUrl()}${user.avatarUrl.trim()}`)
+      : null;
+
     return (
     <View style={styles.profileHeader}>
-      {user?.avatarUrl != null && user.avatarUrl.trim().length > 0 ? (
+      {avatarUri ? (
         <Image
-          source={{ uri: (() => { const url = user.avatarUrl!.trim(); return url.startsWith("http") ? url : `${getApiUrl()}${url}`; })() }}
-          style={{ width: 100, height: 100, borderRadius: 50, marginBottom: Spacing.lg }}
+          source={{ uri: avatarUri }}
+          style={styles.avatarImage}
           onError={(e) => console.log('Profile avatar load error:', e.nativeEvent.error)}
           testID="profile-avatar-image"
         />
@@ -310,17 +315,31 @@ export default function ProfileScreen() {
       </View>
 
       <ThemedText style={styles.sectionTitle}>Accomplishments</ThemedText>
-      <View style={styles.accomplishmentsGrid}>
-        {BADGE_CATALOG.map((badge) => (
-          <BadgeItem
-            key={badge.id}
-            badge={badge}
-            achieved={badge.id in earnedBadges}
-            earnedAt={earnedBadges[badge.id]}
-            username={user?.username}
-          />
-        ))}
-      </View>
+      <FlatList
+        data={(() => {
+          const padded = [...BADGE_CATALOG];
+          while (padded.length % 3 !== 0) {
+            padded.push({ id: `empty-${padded.length}`, icon: "", title: "", description: "" });
+          }
+          return padded;
+        })()}
+        numColumns={3}
+        scrollEnabled={false}
+        keyExtractor={(item) => item.id}
+        columnWrapperStyle={styles.accomplishmentsRow}
+        renderItem={({ item: badge }) => (
+          badge.title ? (
+            <BadgeItem
+              badge={badge}
+              achieved={badge.id in earnedBadges}
+              earnedAt={earnedBadges[badge.id]}
+              username={user?.username}
+            />
+          ) : (
+            <View style={{ flex: 1 }} />
+          )
+        )}
+      />
 
       {bookmarks.length > 0 ? (
         <>
@@ -645,12 +664,9 @@ const styles = StyleSheet.create({
     marginTop: Spacing["2xl"],
     marginBottom: Spacing.md,
   },
-  accomplishmentsGrid: {
-    flexDirection: "row",
-    flexWrap: "wrap",
-    width: "100%",
+  accomplishmentsRow: {
     justifyContent: "space-between",
-    rowGap: Spacing.md,
+    marginBottom: Spacing.md,
   },
   wishlistContainer: {
     width: "100%",

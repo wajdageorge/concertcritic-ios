@@ -160,9 +160,9 @@ export function BadgeItem({ badge, achieved, earnedAt, username }: BadgeItemProp
 const styles = StyleSheet.create({
   item: {
     alignItems: "center",
-    width: "30%",
+    flex: 1,
     paddingVertical: Spacing.md,
-    paddingHorizontal: 2,
+    paddingHorizontal: 4,
   },
   iconCircle: {
     width: 56,
