@@ -242,6 +242,7 @@ export default function UserProfileScreen() {
           <Image
             source={{ uri: user.avatarUrl.trim().startsWith("http") ? user.avatarUrl.trim() : `${getApiUrl()}${user.avatarUrl.trim()}` }}
             style={styles.avatar}
+            resizeMode="cover"
             onError={(e) => console.log('User profile avatar load error:', e.nativeEvent.error)}
             testID="user-profile-avatar-image"
           />
@@ -465,8 +466,7 @@ const styles = StyleSheet.create({
     width: 100,
     height: 100,
     borderRadius: 50,
-    resizeMode: "cover",
-  } as any,
+  },
   avatarPlaceholder: {
     width: 100,
     height: 100,

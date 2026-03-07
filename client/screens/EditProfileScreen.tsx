@@ -88,7 +88,7 @@ export default function EditProfileScreen() {
         } as any);
       }
 
-      const uploadRes = await fetch(`${getApiUrl()}/api/upload`, {
+      const uploadRes = await fetch(`${getApiUrl()}/api/upload?type=avatar`, {
         method: "POST",
         body: formData,
       });
@@ -144,7 +144,7 @@ export default function EditProfileScreen() {
       <View style={styles.avatarSection}>
         <Pressable onPress={handlePickPhoto} disabled={isUploadingPhoto} testID="button-change-photo">
           {avatarUrl ? (
-            <Image source={{ uri: avatarUrl }} style={styles.avatarImage} />
+            <Image source={{ uri: avatarUrl }} style={styles.avatarImage} resizeMode="cover" />
           ) : (
             <View style={styles.avatarPlaceholder}>
               <Feather name="user" size={32} color={Colors.dark.textSecondary} />
@@ -207,8 +207,7 @@ const styles = StyleSheet.create({
     width: 100,
     height: 100,
     borderRadius: 50,
-    resizeMode: "cover",
-  } as any,
+  },
   avatarPlaceholder: {
     width: 100,
     height: 100,

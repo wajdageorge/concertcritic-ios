@@ -42,45 +42,50 @@ if (!fs.existsSync(uploadDir)) {
   fs.mkdirSync(uploadDir, { recursive: true });
 }
 
-const SUPABASE_BUCKET = "concert-photos";
+const BUCKET_REVIEWS = "concert-photos";
+const BUCKET_AVATARS = "avatars";
 
-let supabaseBucketReady = false;
+const readyBuckets = new Set<string>();
 
-async function ensureSupabaseBucket() {
+async function ensureSupabaseBucket(bucket: string) {
   if (!supabase) return;
-  const { data, error: getError } = await supabase.storage.getBucket(SUPABASE_BUCKET);
+  if (readyBuckets.has(bucket)) return;
+  const { data } = await supabase.storage.getBucket(bucket);
   if (data) {
-    supabaseBucketReady = true;
-    console.log("Supabase bucket ready:", SUPABASE_BUCKET);
+    readyBuckets.add(bucket);
+    console.log("Supabase bucket ready:", bucket);
     return;
   }
-  const { error: createError } = await supabase.storage.createBucket(SUPABASE_BUCKET, { public: true });
+  const { error: createError } = await supabase.storage.createBucket(bucket, { public: true });
   if (createError) {
-    console.error("Failed to create Supabase bucket:", createError.message);
+    console.error(`Failed to create Supabase bucket '${bucket}':`, createError.message);
     return;
   }
-  supabaseBucketReady = true;
-  console.log("Supabase bucket created:", SUPABASE_BUCKET);
+  readyBuckets.add(bucket);
+  console.log("Supabase bucket created:", bucket);
 }
-ensureSupabaseBucket().catch(err => console.error("Supabase bucket init error:", err));
+Promise.all([
+  ensureSupabaseBucket(BUCKET_REVIEWS),
+  ensureSupabaseBucket(BUCKET_AVATARS),
+]).catch(err => console.error("Supabase bucket init error:", err));
 
-async function uploadToSupabase(file: Express.Multer.File): Promise<string> {
+async function uploadToSupabase(file: Express.Multer.File, bucket: string = BUCKET_REVIEWS): Promise<string> {
   if (!supabase) {
     throw new Error("Supabase is not configured");
   }
-  if (!supabaseBucketReady) {
-    await ensureSupabaseBucket();
-    if (!supabaseBucketReady) {
-      throw new Error("Supabase bucket is not available");
+  if (!readyBuckets.has(bucket)) {
+    await ensureSupabaseBucket(bucket);
+    if (!readyBuckets.has(bucket)) {
+      throw new Error(`Supabase bucket '${bucket}' is not available`);
     }
   }
 
   const uniqueSuffix = Date.now() + "-" + Math.round(Math.random() * 1e9);
-  const ext = path.extname(file.originalname);
+  const ext = path.extname(file.originalname) || ".jpg";
   const filePath = `${uniqueSuffix}${ext}`;
 
   const { error } = await supabase.storage
-    .from(SUPABASE_BUCKET)
+    .from(bucket)
     .upload(filePath, file.buffer, {
       contentType: file.mimetype,
       upsert: false,
@@ -91,7 +96,7 @@ async function uploadToSupabase(file: Express.Multer.File): Promise<string> {
   }
 
   const { data: publicUrlData } = supabase.storage
-    .from(SUPABASE_BUCKET)
+    .from(bucket)
     .getPublicUrl(filePath);
 
   return publicUrlData.publicUrl;
@@ -1181,7 +1186,8 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
 
     try {
-      const url = await uploadToSupabase(req.file);
+      const bucket = req.query.type === "avatar" ? BUCKET_AVATARS : BUCKET_REVIEWS;
+      const url = await uploadToSupabase(req.file, bucket);
       return res.json({ url, filename: req.file.originalname });
     } catch (error: any) {
       console.error("Upload error:", error);
