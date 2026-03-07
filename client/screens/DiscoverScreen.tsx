@@ -237,8 +237,7 @@ export default function DiscoverScreen() {
           ) : null}
         </View>
         <View style={styles.ticketButton}>
-          <Feather name="external-link" size={16} color={Colors.dark.primary} />
-          <Text style={styles.ticketButtonText}>Get Tickets</Text>
+          <Feather name="chevron-right" size={20} color={Colors.dark.textSecondary} />
         </View>
       </Pressable>
     </Animated.View>
@@ -525,18 +524,8 @@ const styles = StyleSheet.create({
     color: Colors.dark.text,
   },
   ticketButton: {
-    flexDirection: "row",
+    justifyContent: "center",
     alignItems: "center",
-    backgroundColor: Colors.dark.backgroundTertiary,
-    paddingHorizontal: Spacing.md,
-    paddingVertical: Spacing.sm,
-    borderRadius: BorderRadius.sm,
-    marginRight: Spacing.md,
-    gap: Spacing.xs,
-  },
-  ticketButtonText: {
-    fontSize: 12,
-    fontWeight: "600",
-    color: Colors.dark.primary,
+    paddingRight: Spacing.md,
   },
 });
