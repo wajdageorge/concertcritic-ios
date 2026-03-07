@@ -46,7 +46,7 @@ export default function EditProfileScreen() {
         </Pressable>
       ),
     });
-  }, [navigation, isSaving, displayName, bio, location]);
+  }, [navigation, isSaving, displayName, bio, location, avatarUrl]);
 
   const handlePickPhoto = async () => {
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
@@ -96,6 +96,8 @@ export default function EditProfileScreen() {
       if (uploadRes.ok) {
         const data = await uploadRes.json();
         setAvatarUrl(data.url);
+        await updateUser({ avatarUrl: data.url });
+        await refreshUser();
         Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
       }
     } catch (error) {
@@ -116,12 +118,15 @@ export default function EditProfileScreen() {
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
 
     try {
-      await updateUser({
+      const updates: Record<string, any> = {
         displayName: displayName.trim(),
         bio: bio.trim(),
         location: location.trim(),
-        avatarUrl: avatarUrl || null,
-      });
+      };
+      if (avatarUrl !== (user?.avatarUrl || "")) {
+        updates.avatarUrl = avatarUrl || null;
+      }
+      await updateUser(updates);
       await refreshUser();
       Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
       navigation.goBack();

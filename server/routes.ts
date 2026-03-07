@@ -682,13 +682,12 @@ export async function registerRoutes(app: Express): Promise<Server> {
 
   app.patch("/api/users/:id", async (req, res) => {
     try {
-      const { displayName, bio, location, avatarUrl } = req.body;
-      const user = await storage.updateUser(req.params.id, {
-        displayName,
-        bio,
-        location,
-        avatarUrl,
-      });
+      const updates: Record<string, any> = {};
+      if (req.body.displayName !== undefined) updates.displayName = req.body.displayName;
+      if (req.body.bio !== undefined) updates.bio = req.body.bio;
+      if (req.body.location !== undefined) updates.location = req.body.location;
+      if (req.body.avatarUrl !== undefined) updates.avatarUrl = req.body.avatarUrl;
+      const user = await storage.updateUser(req.params.id, updates);
 
       if (!user) {
         return res.status(404).json({ error: "User not found" });
