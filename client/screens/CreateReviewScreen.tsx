@@ -18,7 +18,7 @@ import { useHeaderHeight } from "@react-navigation/elements";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { Feather } from "@expo/vector-icons";
 import * as Haptics from "expo-haptics";
-import { File } from "expo-file-system";
+
 import Animated, { FadeInDown } from "react-native-reanimated";
 import { KeyboardAwareScrollViewCompat } from "@/components/KeyboardAwareScrollViewCompat";
 import { ThemedText } from "@/components/ThemedText";
@@ -235,15 +235,20 @@ export default function CreateReviewScreen() {
     if (items.length === 0) return [];
 
     const formData = new FormData();
-    for (const item of items) {
+    for (let i = 0; i < items.length; i++) {
+      const item = items[i];
+      const ext = item.type === "video" ? "mp4" : "jpg";
+      const mimeType = item.type === "video" ? "video/mp4" : "image/jpeg";
       if (Platform.OS === "web") {
         const response = await fetch(item.uri);
         const blob = await response.blob();
-        const ext = item.type === "video" ? "mp4" : "jpg";
-        formData.append("files", blob, `media.${ext}`);
+        formData.append("files", blob, `media_${i}.${ext}`);
       } else {
-        const file = new File(item.uri);
-        formData.append("files", file);
+        formData.append("files", {
+          uri: item.uri,
+          name: `media_${i}.${ext}`,
+          type: mimeType,
+        } as any);
       }
     }
 

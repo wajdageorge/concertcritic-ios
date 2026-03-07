@@ -1,80 +1,40 @@
-import React from "react";
-import { View, StyleSheet, Pressable, Image, Share, Platform } from "react-native";
+import React, { useState } from "react";
+import {
+  View,
+  StyleSheet,
+  Pressable,
+  Image,
+  ScrollView,
+  Modal,
+  Dimensions,
+} from "react-native";
 import { Feather } from "@expo/vector-icons";
 import * as Haptics from "expo-haptics";
-import Animated, {
-  useAnimatedStyle,
-  useSharedValue,
-  withSpring,
-} from "react-native-reanimated";
 import { ThemedText } from "@/components/ThemedText";
 import { RatingStars } from "@/components/RatingStars";
 import { Colors, Spacing, BorderRadius } from "@/constants/theme";
 import type { Review } from "@/types";
 
+const SCREEN_WIDTH = Dimensions.get("window").width;
+
 interface ReviewCardProps {
   review: Review;
   onPress?: () => void;
-  onUserPress?: () => void;
   onLikePress?: () => void;
   onDeletePress?: () => void;
+  onUserPress?: () => void;
   showDeleteButton?: boolean;
 }
-
-const AnimatedPressable = Animated.createAnimatedComponent(Pressable);
 
 export function ReviewCard({
   review,
   onPress,
-  onUserPress,
   onLikePress,
   onDeletePress,
+  onUserPress,
   showDeleteButton = false,
 }: ReviewCardProps) {
-  const scale = useSharedValue(1);
-  const likeScale = useSharedValue(1);
-
-  const animatedStyle = useAnimatedStyle(() => ({
-    transform: [{ scale: scale.value }],
-  }));
-
-  const likeAnimatedStyle = useAnimatedStyle(() => ({
-    transform: [{ scale: likeScale.value }],
-  }));
-
-  const handlePressIn = () => {
-    scale.value = withSpring(0.98, { damping: 15 });
-  };
-
-  const handlePressOut = () => {
-    scale.value = withSpring(1, { damping: 15 });
-  };
-
-  const handleLikePress = () => {
-    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
-    likeScale.value = withSpring(1.3, { damping: 10 }, () => {
-      likeScale.value = withSpring(1);
-    });
-    onLikePress?.();
-  };
-
-  const handleShare = async () => {
-    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
-    const shareText = `Check out this concert review of ${review.artistName} at ${review.venueName} on ConcertCritic!\n\nconcertcritic://review/${review.id}`;
-    if (Platform.OS === "web") {
-      if (navigator.share) {
-        try {
-          await navigator.share({ title: `${review.artistName} Concert Review`, text: shareText });
-        } catch (_) {}
-      } else {
-        await navigator.clipboard.writeText(shareText);
-      }
-    } else {
-      try {
-        await Share.share({ message: shareText, title: `${review.artistName} Concert Review` });
-      } catch (_) {}
-    }
-  };
+  const [fullscreenPhoto, setFullscreenPhoto] = useState<string | null>(null);
 
   const formatDate = (dateString: string) => {
     const date = new Date(dateString);
@@ -86,7 +46,11 @@ export function ReviewCard({
     if (diffHours < 1) return "Just now";
     if (diffHours < 24) return `${diffHours}h ago`;
     if (diffDays < 7) return `${diffDays}d ago`;
-    return date.toLocaleDateString("en-US", { month: "short", day: "numeric" });
+    return date.toLocaleDateString("en-US", {
+      month: "short",
+      day: "numeric",
+      year: date.getFullYear() !== now.getFullYear() ? "numeric" : undefined,
+    });
   };
 
   const formatConcertDate = (dateString: string) => {
@@ -97,122 +61,182 @@ export function ReviewCard({
     });
   };
 
+  const handleLike = () => {
+    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+    onLikePress?.();
+  };
+
+  const handleDelete = () => {
+    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
+    onDeletePress?.();
+  };
+
+  const photos = review.photos || [];
+  const hasPhotos = photos.length > 0;
+
   return (
-    <AnimatedPressable
+    <Pressable
+      style={styles.card}
       onPress={onPress}
-      onPressIn={handlePressIn}
-      onPressOut={handlePressOut}
-      style={[styles.container, animatedStyle]}
-      testID={`review-card-${review.id}`}
+      testID={`card-review-${review.id}`}
     >
       <View style={styles.header}>
-        <Pressable onPress={onUserPress} style={styles.userInfo}>
-          <View style={styles.avatar}>
-            {review.user?.avatarUrl != null && review.user.avatarUrl.trim().length > 0 ? (
-              <Image
-                source={{ uri: review.user.avatarUrl.trim() }}
-                style={{ width: 40, height: 40, borderRadius: 20 }}
-              />
-            ) : (
-              <Feather name="user" size={20} color={Colors.dark.textSecondary} />
-            )}
-          </View>
-          <View style={styles.userDetails}>
+        <Pressable
+          style={styles.userInfo}
+          onPress={onUserPress}
+          hitSlop={8}
+          testID={`button-user-${review.userId}`}
+        >
+          {review.user?.avatarUrl ? (
+            <Image
+              source={{ uri: review.user.avatarUrl }}
+              style={styles.avatar}
+              resizeMode="cover"
+            />
+          ) : (
+            <View style={styles.avatarPlaceholder}>
+              <Feather name="user" size={16} color={Colors.dark.textSecondary} />
+            </View>
+          )}
+          <View style={styles.userMeta}>
             <ThemedText style={styles.displayName}>
-              {review.user?.displayName || "Anonymous"}
+              {review.user?.displayName || review.user?.username || "User"}
             </ThemedText>
-            <ThemedText style={styles.timestamp}>
-              {formatDate(review.createdAt)}
-            </ThemedText>
+            {review.user?.username ? (
+              <ThemedText style={styles.username}>
+                @{review.user.username}
+              </ThemedText>
+            ) : null}
           </View>
         </Pressable>
-        {showDeleteButton ? (
-          <Pressable
-            onPress={onDeletePress}
-            style={styles.deleteButton}
-            hitSlop={8}
-            testID={`delete-button-${review.id}`}
-          >
-            <Feather name="trash-2" size={18} color="#E84855" />
-          </Pressable>
-        ) : null}
-      </View>
-
-      <View style={styles.concertInfo}>
-        <ThemedText style={styles.artistName}>{review.artistName}</ThemedText>
-        <ThemedText style={styles.venueDate}>
-          {review.venueName} • {formatConcertDate(review.concertDate)}
+        <ThemedText style={styles.timestamp}>
+          {formatDate(review.createdAt)}
         </ThemedText>
       </View>
 
-      <RatingStars rating={review.rating} size={16} />
+      <View style={styles.concertInfo}>
+        <View style={styles.concertRow}>
+          <Feather name="music" size={14} color={Colors.dark.primary} />
+          <ThemedText style={styles.artistName} numberOfLines={1}>
+            {review.artistName}
+          </ThemedText>
+        </View>
+        <View style={styles.concertRow}>
+          <Feather name="map-pin" size={14} color={Colors.dark.textSecondary} />
+          <ThemedText style={styles.venueName} numberOfLines={1}>
+            {review.venueName}
+          </ThemedText>
+          <ThemedText style={styles.concertDate}>
+            {formatConcertDate(review.concertDate)}
+          </ThemedText>
+        </View>
+      </View>
+
+      <View style={styles.ratingRow}>
+        <RatingStars rating={review.rating} size={18} />
+        <ThemedText style={styles.ratingValue}>
+          {Number.isInteger(review.rating)
+            ? review.rating
+            : review.rating.toFixed(1)}
+        </ThemedText>
+      </View>
 
       {review.content ? (
-        <ThemedText style={styles.content} numberOfLines={4}>
+        <ThemedText style={styles.reviewText} numberOfLines={4}>
           {review.content}
         </ThemedText>
       ) : null}
 
-      {review.photos.length > 0 ? (
-        <View style={styles.photosContainer}>
-          {review.photos.slice(0, 4).map((photo, index) => (
-            <Image
-              key={index}
-              source={{ uri: photo }}
-              style={styles.photo}
-            />
+      {hasPhotos ? (
+        <ScrollView
+          horizontal
+          showsHorizontalScrollIndicator={false}
+          style={styles.photoScroll}
+          contentContainerStyle={styles.photoScrollContent}
+        >
+          {photos.map((photoUrl, index) => (
+            <Pressable
+              key={`photo-${index}`}
+              onPress={() => setFullscreenPhoto(photoUrl)}
+              testID={`photo-${review.id}-${index}`}
+            >
+              <Image
+                source={{ uri: photoUrl }}
+                style={[
+                  styles.photo,
+                  photos.length === 1 ? styles.photoSingle : null,
+                ]}
+                resizeMode="cover"
+              />
+            </Pressable>
           ))}
-        </View>
+        </ScrollView>
       ) : null}
 
       <View style={styles.actions}>
-        <AnimatedPressable
-          onPress={handleLikePress}
-          style={[styles.actionButton, likeAnimatedStyle]}
-          testID={`like-button-${review.id}`}
-        >
-          <Feather
-            name="heart"
-            size={18}
-            color={review.isLiked ? "#E84855" : Colors.dark.textSecondary}
-            style={review.isLiked ? styles.likedHeart : undefined}
-          />
-          <ThemedText
-            style={[
-              styles.actionText,
-              review.isLiked && styles.likedText,
-            ]}
-          >
-            {review.likesCount}
-          </ThemedText>
-        </AnimatedPressable>
-
-        <View style={styles.actionButton}>
-          <Feather
-            name="message-circle"
-            size={18}
-            color={Colors.dark.textSecondary}
-          />
-          <ThemedText style={styles.actionText}>
-            {review.commentsCount}
-          </ThemedText>
-        </View>
-
         <Pressable
-          onPress={handleShare}
           style={styles.actionButton}
+          onPress={handleLike}
           hitSlop={8}
-          testID={`share-button-${review.id}`}
+          testID={`button-like-${review.id}`}
         >
-          <Feather name="share" size={18} color={Colors.dark.textSecondary} />
+          <Feather
+            name={review.isLiked ? "heart" : "heart"}
+            size={18}
+            color={review.isLiked ? "#FF6B6B" : Colors.dark.textSecondary}
+          />
+          {review.likesCount > 0 ? (
+            <ThemedText
+              style={[
+                styles.actionText,
+                review.isLiked ? styles.likedText : null,
+              ]}
+            >
+              {review.likesCount}
+            </ThemedText>
+          ) : null}
         </Pressable>
+
+        {showDeleteButton ? (
+          <Pressable
+            style={styles.actionButton}
+            onPress={handleDelete}
+            hitSlop={8}
+            testID={`button-delete-${review.id}`}
+          >
+            <Feather name="trash-2" size={18} color={Colors.dark.textSecondary} />
+          </Pressable>
+        ) : null}
       </View>
-    </AnimatedPressable>
+
+      {fullscreenPhoto ? (
+        <Modal
+          visible
+          transparent
+          animationType="fade"
+          onRequestClose={() => setFullscreenPhoto(null)}
+        >
+          <Pressable
+            style={styles.fullscreenOverlay}
+            onPress={() => setFullscreenPhoto(null)}
+          >
+            <Image
+              source={{ uri: fullscreenPhoto }}
+              style={styles.fullscreenImage}
+              resizeMode="contain"
+            />
+            <View style={styles.fullscreenClose}>
+              <Feather name="x" size={24} color={Colors.dark.text} />
+            </View>
+          </Pressable>
+        </Modal>
+      ) : null}
+    </Pressable>
   );
 }
 
 const styles = StyleSheet.create({
-  container: {
+  card: {
     backgroundColor: Colors.dark.backgroundSecondary,
     borderRadius: BorderRadius.md,
     padding: Spacing.lg,
@@ -220,30 +244,31 @@ const styles = StyleSheet.create({
   },
   header: {
     flexDirection: "row",
-    alignItems: "center",
     justifyContent: "space-between",
+    alignItems: "center",
     marginBottom: Spacing.md,
   },
   userInfo: {
     flexDirection: "row",
     alignItems: "center",
     flex: 1,
+    marginRight: Spacing.sm,
   },
   avatar: {
-    width: 40,
-    height: 40,
-    borderRadius: 20,
-    backgroundColor: Colors.dark.backgroundTertiary,
+    width: 36,
+    height: 36,
+    borderRadius: 18,
+  },
+  avatarPlaceholder: {
+    width: 36,
+    height: 36,
+    borderRadius: 18,
+    backgroundColor: Colors.dark.backgroundDefault,
     alignItems: "center",
     justifyContent: "center",
-    marginRight: Spacing.sm,
-    overflow: "hidden",
   },
-  avatarImage: {
-    width: "100%",
-    height: "100%",
-  },
-  userDetails: {
+  userMeta: {
+    marginLeft: Spacing.sm,
     flex: 1,
   },
   displayName: {
@@ -251,62 +276,115 @@ const styles = StyleSheet.create({
     fontWeight: "600",
     color: Colors.dark.text,
   },
+  username: {
+    fontSize: 13,
+    color: Colors.dark.textSecondary,
+  },
   timestamp: {
     fontSize: 13,
     color: Colors.dark.textSecondary,
   },
-  deleteButton: {
-    padding: Spacing.xs,
-  },
   concertInfo: {
-    marginBottom: Spacing.sm,
+    backgroundColor: Colors.dark.backgroundDefault,
+    borderRadius: BorderRadius.sm,
+    padding: Spacing.md,
+    marginBottom: Spacing.md,
+    borderLeftWidth: 3,
+    borderLeftColor: Colors.dark.primary,
+  },
+  concertRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: Spacing.xs,
+    marginBottom: 4,
   },
   artistName: {
-    fontSize: 18,
+    fontSize: 15,
     fontWeight: "600",
     color: Colors.dark.text,
-    marginBottom: 2,
+    flex: 1,
   },
-  venueDate: {
-    fontSize: 14,
+  venueName: {
+    fontSize: 13,
+    color: Colors.dark.textSecondary,
+    flex: 1,
+  },
+  concertDate: {
+    fontSize: 13,
     color: Colors.dark.textSecondary,
   },
-  content: {
-    fontSize: 15,
-    color: Colors.dark.text,
-    marginTop: Spacing.sm,
-    lineHeight: 22,
-  },
-  photosContainer: {
+  ratingRow: {
     flexDirection: "row",
-    marginTop: Spacing.md,
-    gap: Spacing.xs,
+    alignItems: "center",
+    gap: Spacing.sm,
+    marginBottom: Spacing.sm,
+  },
+  ratingValue: {
+    fontSize: 15,
+    fontWeight: "600",
+    color: "#FFB84D",
+  },
+  reviewText: {
+    fontSize: 15,
+    lineHeight: 22,
+    color: Colors.dark.text,
+    marginBottom: Spacing.sm,
+  },
+  photoScroll: {
+    marginBottom: Spacing.md,
+    marginHorizontal: -Spacing.lg,
+  },
+  photoScrollContent: {
+    paddingHorizontal: Spacing.lg,
+    gap: Spacing.sm,
   },
   photo: {
-    width: 70,
-    height: 70,
-    borderRadius: BorderRadius.xs,
+    width: 160,
+    height: 160,
+    borderRadius: BorderRadius.sm,
+    backgroundColor: Colors.dark.backgroundDefault,
+  },
+  photoSingle: {
+    width: SCREEN_WIDTH - Spacing.lg * 4,
+    height: 200,
   },
   actions: {
     flexDirection: "row",
-    marginTop: Spacing.lg,
+    alignItems: "center",
     gap: Spacing.xl,
+    marginTop: Spacing.xs,
   },
   actionButton: {
     flexDirection: "row",
     alignItems: "center",
-    gap: Spacing.xs,
+    gap: 6,
   },
   actionText: {
     fontSize: 14,
     color: Colors.dark.textSecondary,
   },
   likedText: {
-    color: "#E84855",
+    color: "#FF6B6B",
   },
-  likedHeart: {
-    textShadowColor: "#E84855",
-    textShadowOffset: { width: 0, height: 0 },
-    textShadowRadius: 6,
+  fullscreenOverlay: {
+    flex: 1,
+    backgroundColor: "rgba(0,0,0,0.95)",
+    justifyContent: "center",
+    alignItems: "center",
+  },
+  fullscreenImage: {
+    width: SCREEN_WIDTH,
+    height: SCREEN_WIDTH,
+  },
+  fullscreenClose: {
+    position: "absolute",
+    top: 60,
+    right: 20,
+    width: 40,
+    height: 40,
+    borderRadius: 20,
+    backgroundColor: "rgba(255,255,255,0.15)",
+    alignItems: "center",
+    justifyContent: "center",
   },
 });
