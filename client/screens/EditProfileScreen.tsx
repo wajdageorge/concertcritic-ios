@@ -6,7 +6,7 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { Feather } from "@expo/vector-icons";
 import * as Haptics from "expo-haptics";
 import * as ImagePicker from "expo-image-picker";
-import { File } from "expo-file-system";
+
 import { KeyboardAwareScrollViewCompat } from "@/components/KeyboardAwareScrollViewCompat";
 import { ThemedText } from "@/components/ThemedText";
 import { Input } from "@/components/Input";
@@ -50,6 +50,18 @@ export default function EditProfileScreen() {
 
   const handlePickPhoto = async () => {
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+
+    const permission = await ImagePicker.requestMediaLibraryPermissionsAsync();
+    if (!permission.granted) {
+      if (!permission.canAskAgain && Platform.OS !== "web") {
+        try {
+          const { default: { openSettings } } = await import("expo-linking");
+          openSettings();
+        } catch {}
+      }
+      return;
+    }
+
     const result = await ImagePicker.launchImageLibraryAsync({
       mediaTypes: ["images"],
       allowsEditing: true,
@@ -62,14 +74,18 @@ export default function EditProfileScreen() {
     setIsUploadingPhoto(true);
     try {
       const asset = result.assets[0];
+      const fileName = `avatar_${Date.now()}.jpg`;
       const formData = new FormData();
       if (Platform.OS === "web") {
         const response = await fetch(asset.uri);
         const blob = await response.blob();
-        formData.append("file", blob, "avatar.jpg");
+        formData.append("file", blob, fileName);
       } else {
-        const file = new File(asset.uri);
-        formData.append("file", file);
+        formData.append("file", {
+          uri: asset.uri,
+          name: fileName,
+          type: "image/jpeg",
+        } as any);
       }
 
       const uploadRes = await fetch(`${getApiUrl()}/api/upload`, {
@@ -191,7 +207,8 @@ const styles = StyleSheet.create({
     width: 100,
     height: 100,
     borderRadius: 50,
-  },
+    resizeMode: "cover",
+  } as any,
   avatarPlaceholder: {
     width: 100,
     height: 100,

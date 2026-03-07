@@ -1,0 +1,71 @@
+Objective: Restore and fix the avatar photo feature for ConcertCritic by integrating Expo Image Picker with your Supabase Storage bucket (avatars) and syncing the URL to your PostgreSQL database.
+
+1. Frontend: Image Selection & Upload Logic
+Update EditProfileScreen.tsx:
+
+Import * as ImagePicker from 'expo-image-picker'.
+
+Create a function pickImage that requests gallery permissions and launches the image library.
+
+Create uploadAvatar(uri: string) that performs the following:
+
+Constructs a FormData object.
+
+Appends the file using the specific React Native format: { uri: uri, name: 'avatar.jpg', type: 'image/jpeg' }.
+
+Uploads the file directly to your Supabase avatars bucket.
+
+Retrieves the Public URL from Supabase.
+
+Calls PATCH /api/users/:id to save the new avatarUrl in the database.
+
+2. UI: Component Updates
+ProfileScreen.tsx & UserProfileScreen.tsx:
+
+Replace the current icon-only placeholder with a React Native <Image /> component.
+
+Set the source to { uri: user.avatarUrl } if it exists, otherwise use a local default asset or a styled initials circle.
+
+Apply a circular borderRadius and ensure resizeMode="cover" to maintain the "liquid glass" design aesthetic.
+
+3. Backend: Database Persistence
+server/routes.ts:
+
+Ensure the PATCH /api/users/:id endpoint is configured to accept and update the avatarUrl field in the users table using Drizzle ORM.
+
+Verify the users table schema in shared/schema.ts includes the avatarUrl column as a string.
+
+Implementation Code (for manual insertion)
+If you prefer to paste the core upload logic into your existing code, use this snippet:
+
+TypeScript
+const handleImageUpload = async (uri: string) => {
+  const fileName = `avatar_${Date.now()}.jpg`;
+  
+  // 1. Prepare FormData for React Native
+  const formData = new FormData();
+  formData.append('file', {
+    uri,
+    name: fileName,
+    type: 'image/jpeg',
+  } as any);
+
+  // 2. Upload to Supabase Storage
+  const { data, error } = await supabase.storage
+    .from('avatars')
+    .upload(`${userId}/${fileName}`, formData);
+
+  if (error) throw error;
+
+  // 3. Get Public URL
+  const { data: { publicUrl } } = supabase.storage
+    .from('avatars')
+    .getPublicUrl(data.path);
+
+  // 4. Update your Backend
+  await fetch(`/api/users/${userId}`, {
+    method: 'PATCH',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ avatarUrl: publicUrl }),
+  });
+};

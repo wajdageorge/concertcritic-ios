@@ -529,7 +529,8 @@ const styles = StyleSheet.create({
     height: 100,
     borderRadius: 50,
     marginBottom: Spacing.lg,
-  },
+    resizeMode: "cover",
+  } as any,
   avatarPlaceholder: {
     width: 100,
     height: 100,
