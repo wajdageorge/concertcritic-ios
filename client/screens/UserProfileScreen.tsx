@@ -74,6 +74,7 @@ export default function UserProfileScreen() {
   const [isFollowing, setIsFollowing] = useState(false);
   const [isFollowLoading, setIsFollowLoading] = useState(false);
   const [earnedBadges, setEarnedBadges] = useState<Record<string, string>>({});
+  const [avatarLoading, setAvatarLoading] = useState(false);
 
   const isOwnProfile = currentUser?.id === user?.id;
 
@@ -235,17 +236,35 @@ export default function UserProfileScreen() {
     );
   }
 
-  const renderHeader = () => (
+  const renderHeader = () => {
+    const avatarUri = user.avatarUrl != null && typeof user.avatarUrl === "string" && user.avatarUrl.trim().length > 0
+      ? (user.avatarUrl.trim().startsWith("http") ? user.avatarUrl.trim() : `${getApiUrl()}${user.avatarUrl.trim()}`)
+      : null;
+    console.log("Loading Avatar:", user.avatarUrl);
+    return (
     <View style={styles.profileHeader}>
       <View style={styles.avatarContainer}>
-        {user.avatarUrl != null && typeof user.avatarUrl === "string" && user.avatarUrl.trim().length > 0 ? (
-          <Image
-            source={{ uri: user.avatarUrl.trim().startsWith("http") ? user.avatarUrl.trim() : `${getApiUrl()}${user.avatarUrl.trim()}` }}
-            style={styles.avatar}
-            resizeMode="cover"
-            onError={(e) => console.log('User profile avatar load error:', e.nativeEvent.error)}
-            testID="user-profile-avatar-image"
-          />
+        {avatarUri ? (
+          <View>
+            <Image
+              key={avatarUri}
+              source={{ uri: avatarUri }}
+              style={styles.avatar}
+              resizeMode="cover"
+              onLoadStart={() => setAvatarLoading(true)}
+              onLoadEnd={() => setAvatarLoading(false)}
+              onError={(e) => {
+                console.log('User profile avatar load error:', e.nativeEvent.error);
+                setAvatarLoading(false);
+              }}
+              testID="user-profile-avatar-image"
+            />
+            {avatarLoading ? (
+              <View style={styles.avatarLoadingOverlay}>
+                <ActivityIndicator size="small" color={Colors.dark.primary} />
+              </View>
+            ) : null}
+          </View>
         ) : (
           <View style={styles.avatarPlaceholder} testID="user-profile-avatar-placeholder">
             <Feather name="user" size={48} color={Colors.dark.textSecondary} />
@@ -414,6 +433,7 @@ export default function UserProfileScreen() {
       <ThemedText style={styles.sectionTitle}>Reviews</ThemedText>
     </View>
   );
+  };
 
   const renderItem = ({ item, index }: { item: Review; index: number }) => (
     <Animated.View entering={FadeInDown.delay(index * 50).springify()}>
@@ -466,6 +486,13 @@ const styles = StyleSheet.create({
     width: 100,
     height: 100,
     borderRadius: 50,
+  },
+  avatarLoadingOverlay: {
+    ...StyleSheet.absoluteFillObject,
+    borderRadius: 50,
+    backgroundColor: "rgba(0,0,0,0.3)",
+    alignItems: "center",
+    justifyContent: "center",
   },
   avatarPlaceholder: {
     width: 100,

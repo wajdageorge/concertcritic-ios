@@ -8,6 +8,7 @@ import {
   Platform,
   RefreshControl,
   Image,
+  ActivityIndicator,
 } from "react-native";
 import { useNavigation } from "@react-navigation/native";
 import { useHeaderHeight } from "@react-navigation/elements";
@@ -85,6 +86,7 @@ export default function ProfileScreen() {
   const [earnedBadges, setEarnedBadges] = useState<Record<string, string>>({});
   const [isLoading, setIsLoading] = useState(true);
   const [isRefreshing, setIsRefreshing] = useState(false);
+  const [avatarLoading, setAvatarLoading] = useState(false);
 
   const loadUserData = useCallback(async (shouldRefreshUser: boolean = false) => {
     if (!user?.id) return;
@@ -216,7 +218,7 @@ export default function ProfileScreen() {
   };
 
   const renderHeader = () => {
-    console.log("DEBUG - Current Avatar URL:", user?.avatarUrl);
+    console.log("Loading Avatar:", user?.avatarUrl);
     const avatarUri = user?.avatarUrl && typeof user.avatarUrl === "string" && user.avatarUrl.trim().length > 0
       ? (user.avatarUrl.trim().startsWith("http") ? user.avatarUrl.trim() : `${getApiUrl()}${user.avatarUrl.trim()}`)
       : null;
@@ -224,13 +226,26 @@ export default function ProfileScreen() {
     return (
     <View style={styles.profileHeader}>
       {avatarUri ? (
-        <Image
-          source={{ uri: avatarUri }}
-          style={styles.avatarImage}
-          resizeMode="cover"
-          onError={(e) => console.log('Profile avatar load error:', e.nativeEvent.error)}
-          testID="profile-avatar-image"
-        />
+        <View>
+          <Image
+            key={avatarUri}
+            source={{ uri: avatarUri }}
+            style={styles.avatarImage}
+            resizeMode="cover"
+            onLoadStart={() => setAvatarLoading(true)}
+            onLoadEnd={() => setAvatarLoading(false)}
+            onError={(e) => {
+              console.log('Profile avatar load error:', e.nativeEvent.error);
+              setAvatarLoading(false);
+            }}
+            testID="profile-avatar-image"
+          />
+          {avatarLoading ? (
+            <View style={styles.avatarLoadingOverlay}>
+              <ActivityIndicator size="small" color={Colors.dark.primary} />
+            </View>
+          ) : null}
+        </View>
       ) : (
         <View style={styles.avatarPlaceholder} testID="profile-avatar-placeholder">
           <Feather name="user" size={48} color={Colors.dark.textSecondary} />
@@ -530,6 +545,13 @@ const styles = StyleSheet.create({
     height: 100,
     borderRadius: 50,
     marginBottom: Spacing.lg,
+  },
+  avatarLoadingOverlay: {
+    ...StyleSheet.absoluteFillObject,
+    borderRadius: 50,
+    backgroundColor: "rgba(0,0,0,0.3)",
+    alignItems: "center",
+    justifyContent: "center",
   },
   avatarPlaceholder: {
     width: 100,
