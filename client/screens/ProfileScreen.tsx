@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useCallback } from "react";
+import React, { useState, useEffect, useCallback, useRef } from "react";
 import {
   View,
   FlatList,
@@ -9,7 +9,6 @@ import {
   Platform,
   RefreshControl,
   Image,
-  ActivityIndicator,
 } from "react-native";
 import { useNavigation } from "@react-navigation/native";
 import { useHeaderHeight } from "@react-navigation/elements";
@@ -87,7 +86,15 @@ export default function ProfileScreen() {
   const [earnedBadges, setEarnedBadges] = useState<Record<string, string>>({});
   const [isLoading, setIsLoading] = useState(true);
   const [isRefreshing, setIsRefreshing] = useState(false);
-  const [avatarLoading, setAvatarLoading] = useState(false);
+  const [avatarError, setAvatarError] = useState(false);
+  const prevAvatarUrl = useRef(user?.avatarUrl);
+
+  useEffect(() => {
+    if (user?.avatarUrl !== prevAvatarUrl.current) {
+      prevAvatarUrl.current = user?.avatarUrl;
+      setAvatarError(false);
+    }
+  }, [user?.avatarUrl]);
 
   const loadUserData = useCallback(async (shouldRefreshUser: boolean = false) => {
     if (!user?.id) return;
@@ -219,31 +226,21 @@ export default function ProfileScreen() {
   };
 
   const renderHeader = () => {
-    console.log("Loading Avatar:", user?.avatarUrl);
-    const avatarUri = user?.avatarUrl && typeof user.avatarUrl === "string" && user.avatarUrl.trim().length > 0
+    const avatarUri = !avatarError && user?.avatarUrl && typeof user.avatarUrl === "string" && user.avatarUrl.trim().length > 0
       ? (user.avatarUrl.trim().startsWith("http") ? user.avatarUrl.trim() : `${getApiUrl()}${user.avatarUrl.trim()}`)
       : null;
 
     return (
     <View style={styles.profileHeader}>
       {avatarUri ? (
-        <View style={styles.avatarContainer}>
-          {avatarLoading ? (
-            <View style={styles.avatarLoadingOverlay}>
-              <ActivityIndicator size="small" color={Colors.dark.primary} />
-            </View>
-          ) : null}
-          <Image
-            key={avatarUri}
-            source={{ uri: avatarUri }}
-            style={styles.avatarImage}
-            resizeMode="cover"
-            onLoadStart={() => setAvatarLoading(true)}
-            onLoad={() => setAvatarLoading(false)}
-            onError={() => setAvatarLoading(false)}
-            testID="profile-avatar-image"
-          />
-        </View>
+        <Image
+          key={avatarUri}
+          source={{ uri: avatarUri }}
+          style={[styles.avatarImage, { marginBottom: Spacing.lg }]}
+          resizeMode="cover"
+          onError={() => setAvatarError(true)}
+          testID="profile-avatar-image"
+        />
       ) : (
         <View style={styles.avatarPlaceholder} testID="profile-avatar-placeholder">
           <Feather name="user" size={48} color={Colors.dark.textSecondary} />
@@ -331,6 +328,7 @@ export default function ProfileScreen() {
       <ThemedText style={styles.sectionTitle}>Accomplishments</ThemedText>
       <ScrollView
         horizontal
+        nestedScrollEnabled
         showsHorizontalScrollIndicator={false}
         contentContainerStyle={styles.badgesContainer}
       >
@@ -528,24 +526,10 @@ const styles = StyleSheet.create({
     alignItems: "center",
     marginBottom: Spacing.xl,
   },
-  avatarContainer: {
-    width: 100,
-    height: 100,
-    borderRadius: 50,
-    overflow: "hidden",
-    marginBottom: Spacing.lg,
-  },
   avatarImage: {
     width: 100,
     height: 100,
     borderRadius: 50,
-  },
-  avatarLoadingOverlay: {
-    ...StyleSheet.absoluteFillObject,
-    alignItems: "center",
-    justifyContent: "center",
-    backgroundColor: Colors.dark.backgroundSecondary,
-    zIndex: 1,
   },
   avatarPlaceholder: {
     width: 100,
@@ -683,6 +667,7 @@ const styles = StyleSheet.create({
   },
   badgesContainer: {
     flexDirection: "row",
+    paddingHorizontal: 16,
     paddingVertical: Spacing.sm,
     gap: Spacing.md,
   },

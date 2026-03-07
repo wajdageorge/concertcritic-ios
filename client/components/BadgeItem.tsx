@@ -100,6 +100,7 @@ export function BadgeItem({ badge, achieved, earnedAt, username }: BadgeItemProp
         ) : null}
       </Pressable>
 
+      {modalVisible ? (
       <Modal
         visible={modalVisible}
         transparent
@@ -153,6 +154,7 @@ export function BadgeItem({ badge, achieved, earnedAt, username }: BadgeItemProp
           </Pressable>
         </Pressable>
       </Modal>
+      ) : null}
     </>
   );
 }
