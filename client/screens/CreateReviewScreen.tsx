@@ -231,9 +231,22 @@ export default function CreateReviewScreen() {
     setStep(2);
   };
 
+  const getMimeAndExt = (uri: string, type: "image" | "video"): { ext: string; mimeType: string } => {
+    const uriLower = uri.toLowerCase();
+    if (type === "video") {
+      if (uriLower.includes(".mov")) return { ext: "mov", mimeType: "video/quicktime" };
+      return { ext: "mp4", mimeType: "video/mp4" };
+    }
+    if (uriLower.includes(".png")) return { ext: "png", mimeType: "image/png" };
+    if (uriLower.includes(".gif")) return { ext: "gif", mimeType: "image/gif" };
+    if (uriLower.includes(".webp")) return { ext: "webp", mimeType: "image/webp" };
+    if (uriLower.includes(".heic")) return { ext: "heic", mimeType: "image/heic" };
+    if (uriLower.includes(".heif")) return { ext: "heif", mimeType: "image/heif" };
+    return { ext: "jpg", mimeType: "image/jpeg" };
+  };
+
   const uploadSingleFile = async (item: { uri: string; type: "image" | "video" }, index: number): Promise<string> => {
-    const ext = item.type === "video" ? "mp4" : "jpg";
-    const mimeType = item.type === "video" ? "video/mp4" : "image/jpeg";
+    const { ext, mimeType } = getMimeAndExt(item.uri, item.type);
     const formData = new FormData();
 
     if (Platform.OS === "web") {

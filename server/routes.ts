@@ -106,11 +106,12 @@ const upload = multer({
   storage: multer.memoryStorage(),
   limits: { fileSize: 10 * 1024 * 1024 },
   fileFilter: (_req, file, cb) => {
-    const allowedMimes = ["image/jpeg", "image/png", "image/gif", "image/webp", "video/mp4", "video/quicktime"];
+    const allowedMimes = ["image/jpeg", "image/png", "image/gif", "image/webp", "image/heic", "image/heif", "video/mp4", "video/quicktime", "video/mov", "application/octet-stream"];
     if (allowedMimes.includes(file.mimetype)) {
       cb(null, true);
     } else {
-      cb(new Error("Invalid file type"));
+      console.error("Rejected file upload - mimetype:", file.mimetype, "originalname:", file.originalname);
+      cb(new Error(`Invalid file type: ${file.mimetype}`));
     }
   },
 });
