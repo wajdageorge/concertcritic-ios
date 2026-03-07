@@ -716,16 +716,16 @@ export async function registerRoutes(app: Express): Promise<Server> {
 
   app.get("/api/reviews", async (req, res) => {
     try {
-      const { userId, venueId, following, limit = "50" } = req.query;
+      const { userId, venueId, venueName, following, limit = "50" } = req.query;
 
       let reviews;
       if (following && typeof following === "string") {
-        // Get reviews from users that this user follows
         reviews = await storage.getReviewsByFollowing(following);
       } else if (userId && typeof userId === "string") {
         reviews = await storage.getReviewsByUser(userId);
       } else if (venueId && typeof venueId === "string") {
-        reviews = await storage.getReviewsByVenue(venueId);
+        const name = typeof venueName === "string" ? venueName : undefined;
+        reviews = await storage.getReviewsByVenue(venueId, name);
       } else {
         reviews = await storage.getAllReviews(parseInt(limit as string, 10));
       }
@@ -814,8 +814,8 @@ export async function registerRoutes(app: Express): Promise<Server> {
         return res.status(404).json({ error: "Venue not found" });
       }
 
-      const ratingData = await storage.getVenueAverageRating(venue.id);
-      const reviews = await storage.getReviewsByVenue(venue.id);
+      const ratingData = await storage.getVenueAverageRating(venue.id, venue.name);
+      const reviews = await storage.getReviewsByVenue(venue.id, venue.name);
 
       const reviewsWithUsers = await Promise.all(
         reviews.map(async (review) => {

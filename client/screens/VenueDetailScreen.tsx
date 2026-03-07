@@ -98,6 +98,7 @@ export default function VenueDetailScreen() {
 
       const reviewsUrl = new URL("/api/reviews", getApiUrl());
       reviewsUrl.searchParams.set("venueId", venueId);
+      reviewsUrl.searchParams.set("venueName", venueName);
       
       const reviewsResponse = await fetch(reviewsUrl.toString());
       const reviewsData = await reviewsResponse.json();

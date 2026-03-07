@@ -1,6 +1,6 @@
 import { type User, type InsertUser, type Review, type InsertReview, type Venue, type Comment, type InsertComment, type Bookmark, type InsertBookmark, type UserBadge, users, reviews, venues, followers, likes, comments, bookmarks, userBadges } from "@shared/schema";
 import { db } from "./db";
-import { eq, and, sql, ilike, desc, count, countDistinct } from "drizzle-orm";
+import { eq, and, or, sql, ilike, desc, count, countDistinct } from "drizzle-orm";
 
 export interface IStorage {
   getUser(id: string): Promise<User | undefined>;
@@ -13,10 +13,10 @@ export interface IStorage {
   createReview(review: InsertReview): Promise<Review>;
   getReview(id: string): Promise<Review | undefined>;
   getReviewsByUser(userId: string): Promise<Review[]>;
-  getReviewsByVenue(venueId: string): Promise<Review[]>;
+  getReviewsByVenue(venueId: string, venueName?: string): Promise<Review[]>;
   getAllReviews(limit?: number): Promise<Review[]>;
   getReviewsByFollowing(userId: string): Promise<Review[]>;
-  getVenueAverageRating(venueId: string): Promise<{ avgRating: number; reviewCount: number } | null>;
+  getVenueAverageRating(venueId: string, venueName?: string): Promise<{ avgRating: number; reviewCount: number } | null>;
   deleteReview(id: string): Promise<void>;
   
   getUserStats(userId: string): Promise<{ concerts: number; artists: number; venues: number }>;
@@ -126,11 +126,14 @@ export class DatabaseStorage implements IStorage {
       .orderBy(desc(reviews.createdAt));
   }
 
-  async getReviewsByVenue(venueId: string): Promise<Review[]> {
+  async getReviewsByVenue(venueId: string, venueName?: string): Promise<Review[]> {
+    const conditions = venueName
+      ? or(eq(reviews.venueId, venueId), ilike(reviews.venueName, venueName))
+      : eq(reviews.venueId, venueId);
     return db
       .select()
       .from(reviews)
-      .where(eq(reviews.venueId, venueId))
+      .where(conditions)
       .orderBy(desc(reviews.createdAt));
   }
 
@@ -164,14 +167,17 @@ export class DatabaseStorage implements IStorage {
       .limit(50);
   }
 
-  async getVenueAverageRating(venueId: string): Promise<{ avgRating: number; reviewCount: number } | null> {
+  async getVenueAverageRating(venueId: string, venueName?: string): Promise<{ avgRating: number; reviewCount: number } | null> {
+    const conditions = venueName
+      ? or(eq(reviews.venueId, venueId), ilike(reviews.venueName, venueName))
+      : eq(reviews.venueId, venueId);
     const result = await db
       .select({
         avgRating: sql<number>`AVG(${reviews.rating})`,
         reviewCount: count(),
       })
       .from(reviews)
-      .where(eq(reviews.venueId, venueId));
+      .where(conditions);
     
     if (result[0] && result[0].reviewCount > 0) {
       return {
