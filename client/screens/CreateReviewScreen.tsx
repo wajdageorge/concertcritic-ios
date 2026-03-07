@@ -231,47 +231,52 @@ export default function CreateReviewScreen() {
     setStep(2);
   };
 
-  const uploadMedia = async (items: { uri: string; type: "image" | "video" }[]): Promise<string[]> => {
-    if (items.length === 0) return [];
-
+  const uploadSingleFile = async (item: { uri: string; type: "image" | "video" }, index: number): Promise<string> => {
+    const ext = item.type === "video" ? "mp4" : "jpg";
+    const mimeType = item.type === "video" ? "video/mp4" : "image/jpeg";
     const formData = new FormData();
-    for (let i = 0; i < items.length; i++) {
-      const item = items[i];
-      const ext = item.type === "video" ? "mp4" : "jpg";
-      const mimeType = item.type === "video" ? "video/mp4" : "image/jpeg";
-      if (Platform.OS === "web") {
-        const response = await fetch(item.uri);
-        const blob = await response.blob();
-        formData.append("files", blob, `media_${i}.${ext}`);
-      } else {
-        formData.append("files", {
-          uri: item.uri,
-          name: `media_${i}.${ext}`,
-          type: mimeType,
-        } as any);
-      }
+
+    if (Platform.OS === "web") {
+      const response = await fetch(item.uri);
+      const blob = await response.blob();
+      formData.append("file", blob, `media_${index}.${ext}`);
+    } else {
+      formData.append("file", {
+        uri: item.uri,
+        name: `media_${index}.${ext}`,
+        type: mimeType,
+      } as any);
     }
 
-    const uploadUrl = `${getApiUrl()}/api/upload/multiple`;
-    let res: Response;
-    try {
-      res = await fetch(uploadUrl, {
-        method: "POST",
-        body: formData,
-      });
-    } catch (networkError: any) {
-      console.error("Upload network error:", networkError, "URL:", uploadUrl);
-      throw new Error(`Upload network error: ${networkError.message}`);
-    }
+    const uploadUrl = `${getApiUrl()}/api/upload`;
+    const res = await fetch(uploadUrl, {
+      method: "POST",
+      body: formData,
+    });
 
     if (!res.ok) {
       const errorText = await res.text().catch(() => "unknown");
-      console.error("Upload server error:", res.status, errorText);
       throw new Error(`Upload failed (${res.status}): ${errorText}`);
     }
 
     const data = await res.json();
-    return (data.files || []).map((f: { url: string }) => f.url);
+    return data.url;
+  };
+
+  const uploadMedia = async (items: { uri: string; type: "image" | "video" }[]): Promise<string[]> => {
+    if (items.length === 0) return [];
+
+    const urls: string[] = [];
+    for (let i = 0; i < items.length; i++) {
+      try {
+        const url = await uploadSingleFile(items[i], i);
+        urls.push(url);
+      } catch (error: any) {
+        console.error(`Upload failed for file ${i}:`, error.message);
+        throw error;
+      }
+    }
+    return urls;
   };
 
   const handleSubmit = async () => {
