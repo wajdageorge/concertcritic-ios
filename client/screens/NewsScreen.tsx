@@ -7,7 +7,6 @@ import {
   Image,
   RefreshControl,
 } from "react-native";
-import { useHeaderHeight } from "@react-navigation/elements";
 import { useBottomTabBarHeight } from "@react-navigation/bottom-tabs";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import * as WebBrowser from "expo-web-browser";
@@ -54,7 +53,6 @@ async function fetchNews(): Promise<NewsArticle[]> {
 }
 
 export default function NewsScreen() {
-  const headerHeight = useHeaderHeight();
   const tabBarHeight = useBottomTabBarHeight();
   const insets = useSafeAreaInsets();
   const queryClient = useQueryClient();
@@ -119,7 +117,7 @@ export default function NewsScreen() {
         renderItem={renderItem}
         keyExtractor={(item) => item.id}
         contentContainerStyle={{
-          paddingTop: headerHeight + Spacing.lg,
+          paddingTop: Spacing.lg,
           paddingBottom: tabBarHeight + Spacing.xl,
           paddingHorizontal: Spacing.lg,
           flexGrow: 1,
@@ -131,7 +129,6 @@ export default function NewsScreen() {
             refreshing={isRefreshing}
             onRefresh={handleRefresh}
             tintColor={Colors.dark.primary}
-            progressViewOffset={headerHeight + 20}
           />
         }
         ListEmptyComponent={

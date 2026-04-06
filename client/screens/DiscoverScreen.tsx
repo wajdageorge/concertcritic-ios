@@ -9,7 +9,6 @@ import {
   Pressable,
   Image,
 } from "react-native";
-import { BlurView } from "expo-blur";
 import { useNavigation } from "@react-navigation/native";
 import { useHeaderHeight } from "@react-navigation/elements";
 import { useBottomTabBarHeight } from "@react-navigation/bottom-tabs";
@@ -251,9 +250,7 @@ export default function DiscoverScreen() {
   };
 
   const controls = (
-    <BlurView
-      intensity={80}
-      tint="dark"
+    <View
       style={[styles.controlsContainer, { top: headerHeight + Spacing.sm }]}
     >
       <SegmentedControl
@@ -304,7 +301,7 @@ export default function DiscoverScreen() {
           </Pressable>
         ) : null}
       </View>
-    </BlurView>
+    </View>
   );
 
   const listContentStyle = {
@@ -415,7 +412,7 @@ const styles = StyleSheet.create({
     right: 0,
     zIndex: 10,
     gap: Spacing.sm,
-    backgroundColor: "rgba(10, 10, 15, 0.75)",
+    backgroundColor: Colors.dark.backgroundRoot,
     paddingHorizontal: Spacing.lg,
     paddingVertical: Spacing.sm,
   },

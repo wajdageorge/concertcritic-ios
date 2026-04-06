@@ -109,6 +109,10 @@ export default function MainTabNavigator() {
         options={{
           title: "News",
           headerTitle: "Music News",
+          headerTransparent: false,
+          headerStyle: {
+            backgroundColor: Colors.dark.backgroundRoot,
+          },
           tabBarIcon: ({ color, size }) => (
             <Feather name="file-text" size={size} color={color} />
           ),

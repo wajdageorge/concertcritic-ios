@@ -451,9 +451,12 @@ const styles = StyleSheet.create({
   },
   controlsContainer: {
     position: "absolute",
-    left: Spacing.lg,
-    right: Spacing.lg,
+    left: 0,
+    right: 0,
     zIndex: 10,
+    backgroundColor: Colors.dark.backgroundRoot,
+    paddingHorizontal: Spacing.lg,
+    paddingVertical: Spacing.sm,
   },
   searchRow: {
     flexDirection: "row",

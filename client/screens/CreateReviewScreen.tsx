@@ -636,9 +636,13 @@ const styles = StyleSheet.create({
   },
   searchContainer: {
     position: "absolute",
-    left: Spacing.lg,
-    right: Spacing.lg,
+    left: 0,
+    right: 0,
     zIndex: 10,
+    backgroundColor: Colors.dark.backgroundRoot,
+    paddingHorizontal: Spacing.lg,
+    paddingTop: Spacing.sm,
+    paddingBottom: Spacing.md,
   },
   searchBar: {
     flexDirection: "row",
