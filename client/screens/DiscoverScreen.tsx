@@ -241,152 +241,165 @@ export default function DiscoverScreen() {
     </Animated.View>
   );
 
-  const isLoading = activeTab === 0 ? upcomingLoading : venueLoading;
-  const isRefreshing = activeTab === 0 ? upcomingRefreshing : venueRefreshing;
-
   const handleRefresh = () => {
     if (activeTab === 0) {
       fetchUpcomingEvents(searchQuery, filters, true);
-    } else {
-      if (searchQuery.trim()) {
-        searchVenues(searchQuery, true);
-      }
+    } else if (searchQuery.trim()) {
+      searchVenues(searchQuery, true);
     }
   };
 
-  const renderEmptyState = () => {
-    if (isLoading) return null;
-    if (activeTab === 0) {
-      return (
-        <EmptyState
-          image={require("../../assets/images/empty-search.png")}
-          title="No upcoming events"
-          message="Check back later for new concerts"
-        />
-      );
-    }
-    if (!venueHasSearched) {
-      return (
-        <EmptyState
-          image={require("../../assets/images/empty-venues.png")}
-          title="Search venues"
-          message="Enter a city or venue name to discover music venues"
-        />
-      );
-    }
-    return (
-      <EmptyState
-        image={require("../../assets/images/empty-venues.png")}
-        title="No venues found"
-        message="Try a different search term"
+  const controls = (
+    <View style={[styles.controlsContainer, { top: headerHeight + Spacing.sm }]}>
+      <SegmentedControl
+        segments={["Upcoming", "Venues"]}
+        selectedIndex={activeTab}
+        onChange={handleSegmentChange}
       />
-    );
-  };
-
-  const listData = activeTab === 0 ? upcomingEvents : venues;
-
-  return (
-    <View style={[styles.container, { backgroundColor: Colors.dark.backgroundRoot }]}>
-      <View style={[styles.controlsContainer, { top: headerHeight + Spacing.sm }]}>
-        <SegmentedControl
-          segments={["Upcoming", "Venues"]}
-          selectedIndex={activeTab}
-          onChange={handleSegmentChange}
-        />
-        <View style={styles.searchRow}>
-          <View style={styles.searchBar}>
-            <Feather
-              name="search"
-              size={20}
-              color={Colors.dark.textSecondary}
-              style={styles.searchIcon}
-            />
-            <TextInput
-              style={styles.searchInput}
-              placeholder={activeTab === 0 ? "Search upcoming events..." : "Search by city or venue name..."}
-              placeholderTextColor={Colors.dark.textSecondary}
-              value={searchQuery}
-              onChangeText={setSearchQuery}
-              returnKeyType="search"
-              autoCapitalize={activeTab === 0 ? "none" : "words"}
-              autoCorrect={false}
-              testID="input-discover-search"
-            />
-            {searchQuery.length > 0 ? (
-              <Pressable onPress={() => setSearchQuery("")} style={styles.clearButton} testID="button-clear-search">
-                <Feather name="x" size={18} color={Colors.dark.textSecondary} />
-              </Pressable>
-            ) : null}
-          </View>
-          {activeTab === 0 ? (
-            <Pressable
-              style={[styles.filterButton, activeFilterCount > 0 && styles.filterButtonActive]}
-              onPress={() => {
-                Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
-                setShowFilterModal(true);
-              }}
-              testID="button-filter"
-            >
-              <Feather name="sliders" size={20} color={activeFilterCount > 0 ? Colors.dark.backgroundRoot : Colors.dark.text} />
-              {activeFilterCount > 0 ? (
-                <View style={styles.filterBadge}>
-                  <Text style={styles.filterBadgeText}>{activeFilterCount}</Text>
-                </View>
-              ) : null}
+      <View style={styles.searchRow}>
+        <View style={styles.searchBar}>
+          <Feather
+            name="search"
+            size={20}
+            color={Colors.dark.textSecondary}
+            style={styles.searchIcon}
+          />
+          <TextInput
+            style={styles.searchInput}
+            placeholder={activeTab === 0 ? "Search upcoming events..." : "Search by city or venue name..."}
+            placeholderTextColor={Colors.dark.textSecondary}
+            value={searchQuery}
+            onChangeText={setSearchQuery}
+            returnKeyType="search"
+            autoCapitalize={activeTab === 0 ? "none" : "words"}
+            autoCorrect={false}
+            testID="input-discover-search"
+          />
+          {searchQuery.length > 0 ? (
+            <Pressable onPress={() => setSearchQuery("")} style={styles.clearButton} testID="button-clear-search">
+              <Feather name="x" size={18} color={Colors.dark.textSecondary} />
             </Pressable>
           ) : null}
         </View>
+        {activeTab === 0 ? (
+          <Pressable
+            style={[styles.filterButton, activeFilterCount > 0 && styles.filterButtonActive]}
+            onPress={() => {
+              Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+              setShowFilterModal(true);
+            }}
+            testID="button-filter"
+          >
+            <Feather name="sliders" size={20} color={activeFilterCount > 0 ? Colors.dark.backgroundRoot : Colors.dark.text} />
+            {activeFilterCount > 0 ? (
+              <View style={styles.filterBadge}>
+                <Text style={styles.filterBadgeText}>{activeFilterCount}</Text>
+              </View>
+            ) : null}
+          </Pressable>
+        ) : null}
       </View>
+    </View>
+  );
 
-      {isLoading && !isRefreshing ? (
-        <View
-          style={[
-            styles.skeletonContainer,
-            {
-              paddingTop: headerHeight + Spacing["5xl"] + 80,
-              paddingBottom: tabBarHeight + Spacing.xl,
-            },
-          ]}
-        >
+  const listContentStyle = {
+    paddingTop: headerHeight + Spacing["5xl"] + 80,
+    paddingBottom: tabBarHeight + Spacing.xl,
+    paddingHorizontal: Spacing.lg,
+    flexGrow: 1,
+  } as const;
+
+  if (activeTab === 0) {
+    return (
+      <View style={[styles.container, { backgroundColor: Colors.dark.backgroundRoot }]}>
+        {controls}
+        {upcomingLoading && !upcomingRefreshing ? (
+          <View style={[styles.skeletonContainer, { paddingTop: headerHeight + Spacing["5xl"] + 80, paddingBottom: tabBarHeight + Spacing.xl }]}>
+            <SkeletonLoader type="concert" count={5} />
+          </View>
+        ) : (
+          <FlatList<UpcomingEvent>
+            data={upcomingEvents}
+            renderItem={renderUpcomingItem}
+            keyExtractor={(item) => item.id}
+            contentContainerStyle={listContentStyle}
+            scrollIndicatorInsets={{ bottom: insets.bottom }}
+            showsVerticalScrollIndicator={false}
+            refreshControl={
+              <RefreshControl
+                refreshing={upcomingRefreshing}
+                onRefresh={handleRefresh}
+                tintColor={Colors.dark.primary}
+                progressViewOffset={headerHeight + 120}
+              />
+            }
+            ListEmptyComponent={
+              upcomingLoading ? null : (
+                <EmptyState
+                  image={require("../../assets/images/empty-search.png")}
+                  title="No upcoming events"
+                  message="Check back later for new concerts"
+                />
+              )
+            }
+            testID="discover-upcoming-list"
+          />
+        )}
+        <FilterModal
+          visible={showFilterModal}
+          onClose={() => setShowFilterModal(false)}
+          onApply={handleApplyFilters}
+          initialValues={filters}
+          showDateFilters={true}
+          showYearFilter={false}
+          showVenueFilter={false}
+          title="Filter Events"
+        />
+      </View>
+    );
+  }
+
+  return (
+    <View style={[styles.container, { backgroundColor: Colors.dark.backgroundRoot }]}>
+      {controls}
+      {venueLoading && !venueRefreshing ? (
+        <View style={[styles.skeletonContainer, { paddingTop: headerHeight + Spacing["5xl"] + 80, paddingBottom: tabBarHeight + Spacing.xl }]}>
           <SkeletonLoader type="concert" count={5} />
         </View>
       ) : (
-        <FlatList
-          key={activeTab}
-          data={listData as any[]}
-          renderItem={activeTab === 0 ? renderUpcomingItem : renderVenueItem}
-          keyExtractor={(item: any) => item.id}
-          contentContainerStyle={{
-            paddingTop: headerHeight + Spacing["5xl"] + 80,
-            paddingBottom: tabBarHeight + Spacing.xl,
-            paddingHorizontal: Spacing.lg,
-            flexGrow: 1,
-          }}
+        <FlatList<TicketmasterVenue>
+          data={venues}
+          renderItem={renderVenueItem}
+          keyExtractor={(item) => item.id}
+          contentContainerStyle={listContentStyle}
           scrollIndicatorInsets={{ bottom: insets.bottom }}
           showsVerticalScrollIndicator={false}
           refreshControl={
             <RefreshControl
-              refreshing={isRefreshing}
+              refreshing={venueRefreshing}
               onRefresh={handleRefresh}
               tintColor={Colors.dark.primary}
               progressViewOffset={headerHeight + 120}
             />
           }
-          ListEmptyComponent={renderEmptyState}
-          testID={activeTab === 0 ? "discover-upcoming-list" : "discover-venues-list"}
+          ListEmptyComponent={
+            venueLoading ? null : venueHasSearched ? (
+              <EmptyState
+                image={require("../../assets/images/empty-venues.png")}
+                title="No venues found"
+                message="Try a different search term"
+              />
+            ) : (
+              <EmptyState
+                image={require("../../assets/images/empty-venues.png")}
+                title="Search venues"
+                message="Enter a city or venue name to discover music venues"
+              />
+            )
+          }
+          testID="discover-venues-list"
         />
       )}
-
-      <FilterModal
-        visible={showFilterModal}
-        onClose={() => setShowFilterModal(false)}
-        onApply={handleApplyFilters}
-        initialValues={filters}
-        showDateFilters={true}
-        showYearFilter={false}
-        showVenueFilter={false}
-        title="Filter Events"
-      />
     </View>
   );
 }

@@ -1217,18 +1217,40 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
-  const rssParser = new RSSParser({
+  interface RSSItemCustomFields {
+    "content:encoded"?: string;
+    enclosure?: { url?: string; type?: string; length?: string };
+    "media:thumbnail"?: { $: { url: string; width?: string; height?: string } };
+  }
+
+  interface NewsArticle {
+    id: string;
+    title: string;
+    source: string;
+    url: string;
+    publishedAt: string;
+    imageUrl: string | null;
+  }
+
+  const rssParser = new RSSParser<Record<string, never>, RSSItemCustomFields>({
     timeout: 8000,
     headers: { "User-Agent": "ConcertCritic/1.0" },
+    customFields: {
+      item: [
+        ["content:encoded", "content:encoded"],
+        ["enclosure", "enclosure"],
+        ["media:thumbnail", "media:thumbnail"],
+      ],
+    },
   });
 
-  const NEWS_SOURCES = [
+  const NEWS_SOURCES: Array<{ url: string; name: string }> = [
     { url: "https://www.nme.com/feed", name: "NME" },
     { url: "https://consequence.net/feed", name: "Consequence" },
     { url: "https://www.rollingstone.com/music/feed/", name: "Rolling Stone" },
   ];
 
-  let newsCache: { items: any[]; fetchedAt: number } | null = null;
+  let newsCache: { items: NewsArticle[]; fetchedAt: number } | null = null;
   const NEWS_CACHE_TTL = 10 * 60 * 1000;
 
   app.get("/api/news", async (_req, res) => {
@@ -1240,34 +1262,34 @@ export async function registerRoutes(app: Express): Promise<Server> {
       const results = await Promise.allSettled(
         NEWS_SOURCES.map(async (source) => {
           const feed = await rssParser.parseURL(source.url);
-          return (feed.items || []).slice(0, 20).map((item) => {
+          return (feed.items || []).slice(0, 20).map((item): NewsArticle => {
             let imageUrl: string | undefined;
-            const enclosure = (item as any).enclosure;
-            if (enclosure?.url && /\.(jpg|jpeg|png|webp)/i.test(enclosure.url)) {
-              imageUrl = enclosure.url;
+            const enclosureUrl = item.enclosure?.url;
+            if (enclosureUrl && /\.(jpg|jpeg|png|webp)/i.test(enclosureUrl)) {
+              imageUrl = enclosureUrl;
             }
             if (!imageUrl) {
-              const content = (item as any)["content:encoded"] || item.content || "";
+              const content = item["content:encoded"] || item.content || "";
               const match = content.match(/<img[^>]+src=["']([^"']+\.(?:jpg|jpeg|png|webp))[^"']*["']/i);
-              if (match) imageUrl = match[1];
+              if (match?.[1]) imageUrl = match[1];
             }
             if (!imageUrl) {
-              const mediaThumbnail = (item as any)["media:thumbnail"];
-              if (mediaThumbnail?.$.url) imageUrl = mediaThumbnail.$.url;
+              const thumbUrl = item["media:thumbnail"]?.$?.url;
+              if (thumbUrl) imageUrl = thumbUrl;
             }
             return {
-              id: item.guid || item.link || `${source.name}-${item.title}`,
+              id: item.guid || item.link || `${source.name}-${item.title ?? ""}`,
               title: item.title || "",
               source: source.name,
               url: item.link || "",
               publishedAt: item.pubDate || item.isoDate || new Date().toISOString(),
-              imageUrl: imageUrl || null,
+              imageUrl: imageUrl ?? null,
             };
           });
         })
       );
 
-      const allArticles: any[] = [];
+      const allArticles: NewsArticle[] = [];
       for (const result of results) {
         if (result.status === "fulfilled") {
           allArticles.push(...result.value);
