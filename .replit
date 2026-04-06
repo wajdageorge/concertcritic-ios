@@ -77,3 +77,7 @@ ensurePreviewReachable = "/status"
 
 [userenv.shared]
 SUPABASE_URL = "https://qsbvyyozaebekwgzjjxb.supabase.co"
+
+[postMerge]
+path = "scripts/post-merge.sh"
+timeoutMs = 120000
