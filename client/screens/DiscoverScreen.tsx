@@ -1,4 +1,4 @@
-import React, { useState, useCallback, useEffect, useRef } from "react";
+import React, { useState, useCallback, useEffect } from "react";
 import {
   View,
   FlatList,
@@ -16,27 +16,35 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { Feather } from "@expo/vector-icons";
 import * as Haptics from "expo-haptics";
 import Animated, { FadeInDown } from "react-native-reanimated";
-import { ConcertEventCard } from "@/components/ConcertEventCard";
 import { SegmentedControl } from "@/components/SegmentedControl";
 import { EmptyState } from "@/components/EmptyState";
 import { SkeletonLoader } from "@/components/SkeletonLoader";
 import { FilterModal, type FilterValues } from "@/components/FilterModal";
+import { ThemedText } from "@/components/ThemedText";
 import { useAuth } from "@/context/AuthContext";
 import { getApiUrl } from "@/lib/query-client";
 import { Colors, Spacing, BorderRadius } from "@/constants/theme";
-import type { ConcertEvent, UpcomingEvent } from "@/types";
+import type { UpcomingEvent } from "@/types";
 import type { NativeStackNavigationProp } from "@react-navigation/native-stack";
 import type { RootStackParamList } from "@/navigation/RootStackNavigator";
 
 function useDebounce<T>(value: T, delay: number): T {
   const [debouncedValue, setDebouncedValue] = useState(value);
-  
   useEffect(() => {
     const timer = setTimeout(() => setDebouncedValue(value), delay);
     return () => clearTimeout(timer);
   }, [value, delay]);
-  
   return debouncedValue;
+}
+
+interface TicketmasterVenue {
+  id: string;
+  name: string;
+  address?: string;
+  city?: string;
+  state?: string;
+  country?: string;
+  imageUrl?: string;
 }
 
 export default function DiscoverScreen() {
@@ -46,166 +54,103 @@ export default function DiscoverScreen() {
   const insets = useSafeAreaInsets();
   const { user } = useAuth();
 
-  const [searchType, setSearchType] = useState(0);
+  const [activeTab, setActiveTab] = useState(0);
   const [searchQuery, setSearchQuery] = useState("");
+  const debouncedSearchQuery = useDebounce(searchQuery, 400);
+
   const [upcomingEvents, setUpcomingEvents] = useState<UpcomingEvent[]>([]);
-  const [pastConcerts, setPastConcerts] = useState<ConcertEvent[]>([]);
-  const [isLoading, setIsLoading] = useState(false);
-  const [isRefreshing, setIsRefreshing] = useState(false);
-  const [hasSearched, setHasSearched] = useState(false);
+  const [upcomingLoading, setUpcomingLoading] = useState(false);
+  const [upcomingRefreshing, setUpcomingRefreshing] = useState(false);
   const [showFilterModal, setShowFilterModal] = useState(false);
   const [filters, setFilters] = useState<FilterValues>({});
-  
-  const debouncedSearchQuery = useDebounce(searchQuery, 400);
+
+  const [venues, setVenues] = useState<TicketmasterVenue[]>([]);
+  const [venueLoading, setVenueLoading] = useState(false);
+  const [venueRefreshing, setVenueRefreshing] = useState(false);
+  const [venueHasSearched, setVenueHasSearched] = useState(false);
 
   const activeFilterCount = Object.values(filters).filter(Boolean).length;
 
-  const fetchUpcomingEvents = useCallback(async (keyword?: string, filterValues?: FilterValues) => {
-    setIsLoading(true);
+  const fetchUpcomingEvents = useCallback(async (keyword?: string, filterValues?: FilterValues, refreshing = false) => {
+    if (refreshing) {
+      setUpcomingRefreshing(true);
+    } else {
+      setUpcomingLoading(true);
+    }
     try {
       const url = new URL("/api/ticketmaster/events", getApiUrl());
-      if (keyword?.trim()) {
-        url.searchParams.set("keyword", keyword);
-      }
+      if (keyword?.trim()) url.searchParams.set("keyword", keyword);
       const cityValue = filterValues?.city || (!keyword?.trim() && user?.location ? user.location : undefined);
-      if (cityValue) {
-        url.searchParams.set("city", cityValue);
-      }
-      if (filterValues?.startDate) {
-        url.searchParams.set("startDate", filterValues.startDate);
-      }
-      if (filterValues?.endDate) {
-        url.searchParams.set("endDate", filterValues.endDate);
-      }
-      
+      if (cityValue) url.searchParams.set("city", cityValue);
+      if (filterValues?.startDate) url.searchParams.set("startDate", filterValues.startDate);
+      if (filterValues?.endDate) url.searchParams.set("endDate", filterValues.endDate);
+
       const response = await fetch(url.toString());
       const data = await response.json();
-      
-      if (data.events) {
-        setUpcomingEvents(data.events);
-      } else {
-        setUpcomingEvents([]);
-      }
+      setUpcomingEvents(data.events || []);
     } catch (error) {
       console.error("Failed to fetch upcoming events:", error);
       setUpcomingEvents([]);
     } finally {
-      setIsLoading(false);
-      setIsRefreshing(false);
+      setUpcomingLoading(false);
+      setUpcomingRefreshing(false);
     }
-  }, []);
+  }, [user?.location]);
 
-  const searchPastConcerts = useCallback(async (query: string, filterValues?: FilterValues) => {
+  const searchVenues = useCallback(async (query: string, refreshing = false) => {
     if (!query.trim()) {
-      setPastConcerts([]);
-      setHasSearched(false);
+      setVenues([]);
+      setVenueHasSearched(false);
       return;
     }
-
-    setIsLoading(true);
-    setHasSearched(true);
-
+    setVenueHasSearched(true);
+    if (refreshing) {
+      setVenueRefreshing(true);
+    } else {
+      setVenueLoading(true);
+    }
     try {
-      const url = new URL("/api/setlist/search", getApiUrl());
-      url.searchParams.set("artistName", query);
-      if (filterValues?.year) {
-        url.searchParams.set("year", String(filterValues.year));
-      }
-      if (filterValues?.city) {
-        url.searchParams.set("cityName", filterValues.city);
-      }
-      
+      const url = new URL("/api/ticketmaster/venues", getApiUrl());
+      url.searchParams.set("keyword", query);
+      url.searchParams.set("size", "50");
       const response = await fetch(url.toString());
       const data = await response.json();
-      
-      if (data.setlists) {
-        let results = data.setlists;
-        if (filterValues?.city) {
-          const cityLower = filterValues.city.toLowerCase();
-          results = results.filter((c: ConcertEvent) => 
-            c.city?.toLowerCase().includes(cityLower)
-          );
-        }
-        setPastConcerts(results);
-      } else {
-        setPastConcerts([]);
-      }
+      setVenues(data.venues || []);
     } catch (error) {
-      console.error("Failed to search concerts:", error);
-      setPastConcerts([]);
+      console.error("Failed to search venues:", error);
+      setVenues([]);
     } finally {
-      setIsLoading(false);
-      setIsRefreshing(false);
+      setVenueLoading(false);
+      setVenueRefreshing(false);
     }
   }, []);
 
   useEffect(() => {
-    if (searchType === 0) {
+    if (activeTab === 0) {
       fetchUpcomingEvents(debouncedSearchQuery || undefined, filters);
-    } else if (debouncedSearchQuery.trim()) {
-      searchPastConcerts(debouncedSearchQuery, filters);
-    }
-  }, [searchType, filters, debouncedSearchQuery, fetchUpcomingEvents, searchPastConcerts]);
-
-  const handleSearch = () => {
-    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
-    if (searchType === 0) {
-      fetchUpcomingEvents(searchQuery, filters);
     } else {
-      searchPastConcerts(searchQuery, filters);
+      if (debouncedSearchQuery.trim()) {
+        searchVenues(debouncedSearchQuery);
+      } else {
+        setVenues([]);
+        setVenueHasSearched(false);
+      }
     }
-  };
-
-  const handleRefresh = () => {
-    setIsRefreshing(true);
-    if (searchType === 0) {
-      fetchUpcomingEvents(searchQuery, filters);
-    } else {
-      searchPastConcerts(searchQuery, filters);
-    }
-  };
+  }, [activeTab, filters, debouncedSearchQuery, fetchUpcomingEvents, searchVenues]);
 
   const handleSegmentChange = (index: number) => {
-    setSearchType(index);
+    setActiveTab(index);
     setSearchQuery("");
-    setHasSearched(false);
+    setVenues([]);
+    setVenueHasSearched(false);
     if (index === 0) {
       fetchUpcomingEvents(undefined, filters);
-    } else {
-      setPastConcerts([]);
     }
   };
 
   const handleApplyFilters = (newFilters: FilterValues) => {
     setFilters(newFilters);
-    if (searchType === 0) {
-      fetchUpcomingEvents(searchQuery, newFilters);
-    } else if (searchQuery.trim()) {
-      searchPastConcerts(searchQuery, newFilters);
-    }
-  };
-
-  const handleConcertPress = (concert: ConcertEvent) => {
-    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
-    navigation.navigate("CreateReview", { concert });
-  };
-
-  const formatEventDate = (dateString: string, timeString?: string) => {
-    const date = new Date(dateString);
-    const options: Intl.DateTimeFormatOptions = { 
-      weekday: 'short', 
-      month: 'short', 
-      day: 'numeric' 
-    };
-    let formatted = date.toLocaleDateString('en-US', options);
-    if (timeString) {
-      const [hours, minutes] = timeString.split(':');
-      const hour = parseInt(hours, 10);
-      const ampm = hour >= 12 ? 'PM' : 'AM';
-      const hour12 = hour % 12 || 12;
-      formatted += ` at ${hour12}:${minutes} ${ampm}`;
-    }
-    return formatted;
+    fetchUpcomingEvents(searchQuery, newFilters);
   };
 
   const handleUpcomingEventPress = (item: UpcomingEvent) => {
@@ -213,9 +158,36 @@ export default function DiscoverScreen() {
     navigation.navigate("EventDetail", { event: item });
   };
 
+  const handleVenuePress = (venue: TicketmasterVenue) => {
+    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+    navigation.navigate("VenueDetail", { venueId: venue.id, venueName: venue.name });
+  };
+
+  const formatEventDate = (dateString: string, timeString?: string) => {
+    const date = new Date(dateString);
+    const options: Intl.DateTimeFormatOptions = { weekday: "short", month: "short", day: "numeric" };
+    let formatted = date.toLocaleDateString("en-US", options);
+    if (timeString) {
+      const [hours, minutes] = timeString.split(":");
+      const hour = parseInt(hours, 10);
+      const ampm = hour >= 12 ? "PM" : "AM";
+      const hour12 = hour % 12 || 12;
+      formatted += ` at ${hour12}:${minutes} ${ampm}`;
+    }
+    return formatted;
+  };
+
+  const formatVenueLocation = (venue: TicketmasterVenue) => {
+    const parts: string[] = [];
+    if (venue.city) parts.push(venue.city);
+    if (venue.state) parts.push(venue.state);
+    if (venue.country && venue.country !== "United States Of America") parts.push(venue.country);
+    return parts.join(", ");
+  };
+
   const renderUpcomingItem = ({ item, index }: { item: UpcomingEvent; index: number }) => (
     <Animated.View entering={FadeInDown.delay(index * 30).springify()}>
-      <Pressable 
+      <Pressable
         style={styles.upcomingCard}
         onPress={() => handleUpcomingEventPress(item)}
         testID={`upcoming-event-${index}`}
@@ -236,25 +208,55 @@ export default function DiscoverScreen() {
             <Text style={styles.priceRange}>{item.priceRange}</Text>
           ) : null}
         </View>
-        <View style={styles.ticketButton}>
-          <Feather name="chevron-right" size={20} color={Colors.dark.textSecondary} />
-        </View>
+        <Feather name="chevron-right" size={20} color={Colors.dark.textSecondary} />
       </Pressable>
     </Animated.View>
   );
 
-  const renderPastItem = ({ item, index }: { item: ConcertEvent; index: number }) => (
-    <Animated.View entering={FadeInDown.delay(index * 30).springify()}>
-      <ConcertEventCard
-        concert={item}
-        onPress={() => handleConcertPress(item)}
-      />
+  const renderVenueItem = ({ item, index }: { item: TicketmasterVenue; index: number }) => (
+    <Animated.View entering={FadeInDown.delay(index * 40).springify()}>
+      <Pressable
+        style={styles.venueCard}
+        onPress={() => handleVenuePress(item)}
+        testID={`venue-card-${index}`}
+      >
+        {item.imageUrl ? (
+          <Image source={{ uri: item.imageUrl }} style={styles.venueImage} />
+        ) : (
+          <View style={[styles.venueImage, styles.venuePlaceholder]}>
+            <Feather name="map-pin" size={28} color={Colors.dark.primary} />
+          </View>
+        )}
+        <View style={styles.venueDetails}>
+          <ThemedText style={styles.venueCardName} numberOfLines={2}>{item.name}</ThemedText>
+          <ThemedText style={styles.venueLocation} numberOfLines={1}>
+            {formatVenueLocation(item)}
+          </ThemedText>
+          {item.address ? (
+            <ThemedText style={styles.venueAddress} numberOfLines={1}>{item.address}</ThemedText>
+          ) : null}
+        </View>
+        <Feather name="chevron-right" size={20} color={Colors.dark.textSecondary} />
+      </Pressable>
     </Animated.View>
   );
 
+  const isLoading = activeTab === 0 ? upcomingLoading : venueLoading;
+  const isRefreshing = activeTab === 0 ? upcomingRefreshing : venueRefreshing;
+
+  const handleRefresh = () => {
+    if (activeTab === 0) {
+      fetchUpcomingEvents(searchQuery, filters, true);
+    } else {
+      if (searchQuery.trim()) {
+        searchVenues(searchQuery, true);
+      }
+    }
+  };
+
   const renderEmptyState = () => {
-    if (searchType === 0) {
-      if (isLoading) return null;
+    if (isLoading) return null;
+    if (activeTab === 0) {
       return (
         <EmptyState
           image={require("../../assets/images/empty-search.png")}
@@ -263,31 +265,32 @@ export default function DiscoverScreen() {
         />
       );
     }
-    
-    if (!hasSearched) {
+    if (!venueHasSearched) {
       return (
         <EmptyState
-          image={require("../../assets/images/empty-search.png")}
-          title="Search past concerts"
-          message="Enter an artist name to find past concerts and setlists"
+          image={require("../../assets/images/empty-venues.png")}
+          title="Search venues"
+          message="Enter a city or venue name to discover music venues"
         />
       );
     }
     return (
       <EmptyState
-        image={require("../../assets/images/empty-search.png")}
-        title="No concerts found"
-        message="Try searching for a different artist"
+        image={require("../../assets/images/empty-venues.png")}
+        title="No venues found"
+        message="Try a different search term"
       />
     );
   };
+
+  const listData = activeTab === 0 ? upcomingEvents : venues;
 
   return (
     <View style={[styles.container, { backgroundColor: Colors.dark.backgroundRoot }]}>
       <View style={[styles.controlsContainer, { top: headerHeight + Spacing.sm }]}>
         <SegmentedControl
-          segments={["Upcoming", "Past"]}
-          selectedIndex={searchType}
+          segments={["Upcoming", "Venues"]}
+          selectedIndex={activeTab}
           onChange={handleSegmentChange}
         />
         <View style={styles.searchRow}>
@@ -300,32 +303,38 @@ export default function DiscoverScreen() {
             />
             <TextInput
               style={styles.searchInput}
-              placeholder={searchType === 0 ? "Search upcoming events..." : "Search by artist name..."}
+              placeholder={activeTab === 0 ? "Search upcoming events..." : "Search by city or venue name..."}
               placeholderTextColor={Colors.dark.textSecondary}
               value={searchQuery}
               onChangeText={setSearchQuery}
-              onSubmitEditing={handleSearch}
               returnKeyType="search"
-              autoCapitalize="none"
+              autoCapitalize={activeTab === 0 ? "none" : "words"}
               autoCorrect={false}
               testID="input-discover-search"
             />
-          </View>
-          <Pressable
-            style={[styles.filterButton, activeFilterCount > 0 && styles.filterButtonActive]}
-            onPress={() => {
-              Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
-              setShowFilterModal(true);
-            }}
-            testID="button-filter"
-          >
-            <Feather name="sliders" size={20} color={activeFilterCount > 0 ? Colors.dark.backgroundRoot : Colors.dark.text} />
-            {activeFilterCount > 0 ? (
-              <View style={styles.filterBadge}>
-                <Text style={styles.filterBadgeText}>{activeFilterCount}</Text>
-              </View>
+            {searchQuery.length > 0 ? (
+              <Pressable onPress={() => setSearchQuery("")} style={styles.clearButton} testID="button-clear-search">
+                <Feather name="x" size={18} color={Colors.dark.textSecondary} />
+              </Pressable>
             ) : null}
-          </Pressable>
+          </View>
+          {activeTab === 0 ? (
+            <Pressable
+              style={[styles.filterButton, activeFilterCount > 0 && styles.filterButtonActive]}
+              onPress={() => {
+                Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+                setShowFilterModal(true);
+              }}
+              testID="button-filter"
+            >
+              <Feather name="sliders" size={20} color={activeFilterCount > 0 ? Colors.dark.backgroundRoot : Colors.dark.text} />
+              {activeFilterCount > 0 ? (
+                <View style={styles.filterBadge}>
+                  <Text style={styles.filterBadgeText}>{activeFilterCount}</Text>
+                </View>
+              ) : null}
+            </Pressable>
+          ) : null}
         </View>
       </View>
 
@@ -341,35 +350,12 @@ export default function DiscoverScreen() {
         >
           <SkeletonLoader type="concert" count={5} />
         </View>
-      ) : searchType === 0 ? (
-        <FlatList
-          data={upcomingEvents}
-          renderItem={renderUpcomingItem}
-          keyExtractor={(item) => item.id}
-          contentContainerStyle={{
-            paddingTop: headerHeight + Spacing["5xl"] + 80,
-            paddingBottom: tabBarHeight + Spacing.xl,
-            paddingHorizontal: Spacing.lg,
-            flexGrow: 1,
-          }}
-          scrollIndicatorInsets={{ bottom: insets.bottom }}
-          showsVerticalScrollIndicator={false}
-          refreshControl={
-            <RefreshControl
-              refreshing={isRefreshing}
-              onRefresh={handleRefresh}
-              tintColor={Colors.dark.primary}
-              progressViewOffset={headerHeight + 120}
-            />
-          }
-          ListEmptyComponent={renderEmptyState}
-          testID="discover-upcoming-list"
-        />
       ) : (
         <FlatList
-          data={pastConcerts}
-          renderItem={renderPastItem}
-          keyExtractor={(item) => item.id}
+          key={activeTab}
+          data={listData as any[]}
+          renderItem={activeTab === 0 ? renderUpcomingItem : renderVenueItem}
+          keyExtractor={(item: any) => item.id}
           contentContainerStyle={{
             paddingTop: headerHeight + Spacing["5xl"] + 80,
             paddingBottom: tabBarHeight + Spacing.xl,
@@ -387,7 +373,7 @@ export default function DiscoverScreen() {
             />
           }
           ListEmptyComponent={renderEmptyState}
-          testID="discover-past-list"
+          testID={activeTab === 0 ? "discover-upcoming-list" : "discover-venues-list"}
         />
       )}
 
@@ -396,10 +382,10 @@ export default function DiscoverScreen() {
         onClose={() => setShowFilterModal(false)}
         onApply={handleApplyFilters}
         initialValues={filters}
-        showDateFilters={searchType === 0}
-        showYearFilter={searchType === 1}
+        showDateFilters={true}
+        showYearFilter={false}
         showVenueFilter={false}
-        title={searchType === 0 ? "Filter Events" : "Filter Past Concerts"}
+        title="Filter Events"
       />
     </View>
   );
@@ -414,6 +400,11 @@ const styles = StyleSheet.create({
     left: Spacing.lg,
     right: Spacing.lg,
     zIndex: 10,
+    gap: Spacing.sm,
+  },
+  searchRow: {
+    flexDirection: "row",
+    alignItems: "center",
     gap: Spacing.sm,
   },
   searchBar: {
@@ -435,6 +426,39 @@ const styles = StyleSheet.create({
     fontSize: 16,
     color: Colors.dark.text,
     height: "100%",
+  },
+  clearButton: {
+    padding: Spacing.xs,
+  },
+  filterButton: {
+    width: Spacing.inputHeight,
+    height: Spacing.inputHeight,
+    backgroundColor: Colors.dark.backgroundSecondary,
+    borderRadius: BorderRadius.sm,
+    borderWidth: 1,
+    borderColor: Colors.dark.border,
+    justifyContent: "center",
+    alignItems: "center",
+  },
+  filterButtonActive: {
+    backgroundColor: Colors.dark.primary,
+    borderColor: Colors.dark.primary,
+  },
+  filterBadge: {
+    position: "absolute",
+    top: -4,
+    right: -4,
+    backgroundColor: Colors.dark.primary,
+    borderRadius: 8,
+    width: 16,
+    height: 16,
+    justifyContent: "center",
+    alignItems: "center",
+  },
+  filterBadgeText: {
+    color: Colors.dark.backgroundRoot,
+    fontSize: 10,
+    fontWeight: "700",
   },
   skeletonContainer: {
     flex: 1,
@@ -485,47 +509,40 @@ const styles = StyleSheet.create({
     color: Colors.dark.textSecondary,
     marginTop: Spacing.xs,
   },
-  chevronContainer: {
-    paddingRight: Spacing.md,
-  },
-  searchRow: {
+  venueCard: {
     flexDirection: "row",
     alignItems: "center",
-    gap: Spacing.sm,
-  },
-  filterButton: {
-    width: Spacing.inputHeight,
-    height: Spacing.inputHeight,
     backgroundColor: Colors.dark.backgroundSecondary,
-    borderRadius: BorderRadius.sm,
-    borderWidth: 1,
-    borderColor: Colors.dark.border,
-    alignItems: "center",
+    borderRadius: BorderRadius.md,
+    marginBottom: Spacing.md,
+    overflow: "hidden",
+  },
+  venueImage: {
+    width: 80,
+    height: 80,
+    backgroundColor: Colors.dark.backgroundTertiary,
+  },
+  venuePlaceholder: {
     justifyContent: "center",
-  },
-  filterButtonActive: {
-    backgroundColor: Colors.dark.primary,
-    borderColor: Colors.dark.primary,
-  },
-  filterBadge: {
-    position: "absolute",
-    top: -4,
-    right: -4,
-    backgroundColor: "#E84855",
-    borderRadius: 10,
-    width: 18,
-    height: 18,
     alignItems: "center",
-    justifyContent: "center",
   },
-  filterBadgeText: {
-    fontSize: 11,
-    fontWeight: "700",
+  venueDetails: {
+    flex: 1,
+    padding: Spacing.md,
+    gap: 2,
+  },
+  venueCardName: {
+    fontSize: 16,
+    fontWeight: "600",
     color: Colors.dark.text,
   },
-  ticketButton: {
-    justifyContent: "center",
-    alignItems: "center",
-    paddingRight: Spacing.md,
+  venueLocation: {
+    fontSize: 14,
+    color: Colors.dark.primary,
+    fontWeight: "500",
+  },
+  venueAddress: {
+    fontSize: 13,
+    color: Colors.dark.textSecondary,
   },
 });

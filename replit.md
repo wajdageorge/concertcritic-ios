@@ -21,8 +21,9 @@ ConcertCritic is built with a React Native (Expo) frontend, an Express.js backen
     - **Activity Feed**: Global and Friends feed, user search, pull-to-refresh, animated review cards, like/delete functionality.
     - **Concert Logging**: Search for concerts via setlist.fm, detailed 1-5 star ratings across multiple categories (performance, sound, venue, value), and review text submission.
     - **User Profiles**: Displays avatar, display name, username, follower/following counts, concert statistics (total concerts, unique artists/venues), accomplishment badges, and a list of user's reviews and a public wishlist.
-    - **Discover Screen**: Features "Upcoming" tab (Ticketmaster API) with event details, filters, and "Past" tab (setlist.fm) for historical concerts.
-    - **Venue Discovery**: Browse venues with city filtering, view venue details including aggregated user ratings and reviews, and link to Ticketmaster.
+    - **Discover Screen**: Features "Upcoming" tab (Ticketmaster API) with event details and filters, and "Venues" tab (Ticketmaster API) for searching music venues by city/name.
+    - **News Screen**: Dedicated bottom tab showing live music industry news aggregated from RSS feeds (NME, Consequence, Rolling Stone). Articles open in the in-app browser. 10-minute server-side cache.
+    - **Venue Discovery**: Accessible via Discover > Venues tab; search venues, view venue details including aggregated user ratings and reviews, and link to Ticketmaster.
     - **Event Details**: Dedicated screen for upcoming events with descriptions, "Get Tickets" button, and bookmark/wishlist functionality. Shows friends who have bookmarked the same event.
     - **Search**: Comprehensive search with debouncing for users, concerts, and venues, including fuzzy search for users.
     - **Photo Uploads**: Optional photo attachments for reviews.
@@ -44,7 +45,8 @@ ConcertCritic is built with a React Native (Expo) frontend, an Express.js backen
 
 ## External Dependencies
 - **Ticketmaster Discovery API**: For fetching upcoming events and venue information.
-- **setlist.fm API**: For searching past concerts and retrieving setlist details.
+- **setlist.fm API**: For searching past concerts and retrieving setlist details (used in concert logging, no longer in Discover screen).
+- **RSS News Feeds**: Backend aggregates NME, Consequence, and Rolling Stone RSS feeds via `rss-parser` npm package for the News tab. Results cached 10 minutes server-side.
 - **Supabase Storage**: Two separate buckets — `avatars` for user profile photos and `concert-photos` for review media. Upload endpoint `/api/upload?type=avatar` routes to the avatars bucket; default routes to concert-photos. Returns permanent public URLs. Configured via `SUPABASE_URL` and `SUPABASE_SERVICE_ROLE_KEY` env vars.
 - **expo-notifications**: For push notification handling in the frontend.
 - **expo-server-sdk**: For sending push notifications from the backend.

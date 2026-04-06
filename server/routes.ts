@@ -5,6 +5,7 @@ import path from "path";
 import fs from "fs";
 import { Expo, type ExpoPushMessage } from "expo-server-sdk";
 import { createClient } from "@supabase/supabase-js";
+import RSSParser from "rss-parser";
 import { storage } from "./storage";
 import { pool } from "./db";
 
@@ -1213,6 +1214,75 @@ export async function registerRoutes(app: Express): Promise<Server> {
     } catch (error: any) {
       console.error("Multi-upload error:", error);
       return res.status(500).json({ error: error.message || "Upload failed" });
+    }
+  });
+
+  const rssParser = new RSSParser({
+    timeout: 8000,
+    headers: { "User-Agent": "ConcertCritic/1.0" },
+  });
+
+  const NEWS_SOURCES = [
+    { url: "https://www.nme.com/feed", name: "NME" },
+    { url: "https://consequence.net/feed", name: "Consequence" },
+    { url: "https://www.rollingstone.com/music/feed/", name: "Rolling Stone" },
+  ];
+
+  let newsCache: { items: any[]; fetchedAt: number } | null = null;
+  const NEWS_CACHE_TTL = 10 * 60 * 1000;
+
+  app.get("/api/news", async (_req, res) => {
+    try {
+      if (newsCache && Date.now() - newsCache.fetchedAt < NEWS_CACHE_TTL) {
+        return res.json({ articles: newsCache.items });
+      }
+
+      const results = await Promise.allSettled(
+        NEWS_SOURCES.map(async (source) => {
+          const feed = await rssParser.parseURL(source.url);
+          return (feed.items || []).slice(0, 20).map((item) => {
+            let imageUrl: string | undefined;
+            const enclosure = (item as any).enclosure;
+            if (enclosure?.url && /\.(jpg|jpeg|png|webp)/i.test(enclosure.url)) {
+              imageUrl = enclosure.url;
+            }
+            if (!imageUrl) {
+              const content = (item as any)["content:encoded"] || item.content || "";
+              const match = content.match(/<img[^>]+src=["']([^"']+\.(?:jpg|jpeg|png|webp))[^"']*["']/i);
+              if (match) imageUrl = match[1];
+            }
+            if (!imageUrl) {
+              const mediaThumbnail = (item as any)["media:thumbnail"];
+              if (mediaThumbnail?.$.url) imageUrl = mediaThumbnail.$.url;
+            }
+            return {
+              id: item.guid || item.link || `${source.name}-${item.title}`,
+              title: item.title || "",
+              source: source.name,
+              url: item.link || "",
+              publishedAt: item.pubDate || item.isoDate || new Date().toISOString(),
+              imageUrl: imageUrl || null,
+            };
+          });
+        })
+      );
+
+      const allArticles: any[] = [];
+      for (const result of results) {
+        if (result.status === "fulfilled") {
+          allArticles.push(...result.value);
+        }
+      }
+
+      allArticles.sort((a, b) => new Date(b.publishedAt).getTime() - new Date(a.publishedAt).getTime());
+      const unique = Array.from(new Map(allArticles.map((a) => [a.id, a])).values());
+
+      newsCache = { items: unique, fetchedAt: Date.now() };
+      return res.json({ articles: unique });
+    } catch (error) {
+      console.error("News fetch error:", error);
+      if (newsCache) return res.json({ articles: newsCache.items });
+      return res.status(500).json({ error: "Failed to fetch news" });
     }
   });
 

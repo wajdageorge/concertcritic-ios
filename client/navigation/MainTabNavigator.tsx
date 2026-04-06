@@ -6,7 +6,7 @@ import { Feather } from "@expo/vector-icons";
 import { BlurView } from "expo-blur";
 import * as Haptics from "expo-haptics";
 import DiscoverScreen from "@/screens/DiscoverScreen";
-import VenuesScreen from "@/screens/VenuesScreen";
+import NewsScreen from "@/screens/NewsScreen";
 import ActivityScreen from "@/screens/ActivityScreen";
 import ProfileScreen from "@/screens/ProfileScreen";
 import { HeaderTitle } from "@/components/HeaderTitle";
@@ -17,7 +17,7 @@ import type { RootStackParamList } from "@/navigation/RootStackNavigator";
 
 export type MainTabParamList = {
   DiscoverTab: undefined;
-  VenuesTab: undefined;
+  NewsTab: undefined;
   AddTab: undefined;
   ActivityTab: undefined;
   ProfileTab: undefined;
@@ -104,13 +104,13 @@ export default function MainTabNavigator() {
         }}
       />
       <Tab.Screen
-        name="VenuesTab"
-        component={VenuesScreen}
+        name="NewsTab"
+        component={NewsScreen}
         options={{
-          title: "Venues",
-          headerTitle: "My Venues",
+          title: "News",
+          headerTitle: "Music News",
           tabBarIcon: ({ color, size }) => (
-            <Feather name="grid" size={size} color={color} />
+            <Feather name="file-text" size={size} color={color} />
           ),
         }}
       />
