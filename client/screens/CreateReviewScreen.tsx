@@ -359,7 +359,7 @@ export default function CreateReviewScreen() {
   if (step === 1) {
     return (
       <View style={[styles.container, { backgroundColor: Colors.dark.backgroundRoot }]}>
-        <View style={[styles.searchContainer, { top: headerHeight + Spacing.sm }]}>
+        <View style={[styles.searchContainer, { top: 0, paddingTop: headerHeight + Spacing.sm }]}>
           <View style={styles.searchBar}>
             <Feather
               name="search"
@@ -641,7 +641,6 @@ const styles = StyleSheet.create({
     zIndex: 10,
     backgroundColor: Colors.dark.backgroundRoot,
     paddingHorizontal: Spacing.lg,
-    paddingTop: Spacing.sm,
     paddingBottom: Spacing.md,
   },
   searchBar: {

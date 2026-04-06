@@ -343,7 +343,7 @@ export default function ActivityScreen() {
 
   return (
     <View style={[styles.container, { backgroundColor: Colors.dark.backgroundRoot }]}>
-      <View style={[styles.controlsContainer, { top: headerHeight + Spacing.sm }]}>
+      <View style={[styles.controlsContainer, { top: 0, paddingTop: headerHeight + Spacing.sm }]}>
         <View style={styles.searchRow}>
           <Pressable
             style={[styles.searchToggle, showSearch && styles.searchToggleActive]}
@@ -456,7 +456,7 @@ const styles = StyleSheet.create({
     zIndex: 10,
     backgroundColor: Colors.dark.backgroundRoot,
     paddingHorizontal: Spacing.lg,
-    paddingVertical: Spacing.sm,
+    paddingBottom: Spacing.sm,
   },
   searchRow: {
     flexDirection: "row",

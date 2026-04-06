@@ -251,7 +251,7 @@ export default function DiscoverScreen() {
 
   const controls = (
     <View
-      style={[styles.controlsContainer, { top: headerHeight + Spacing.sm }]}
+      style={[styles.controlsContainer, { top: 0, paddingTop: headerHeight + Spacing.sm }]}
     >
       <SegmentedControl
         segments={["Upcoming", "Venues"]}
@@ -414,7 +414,7 @@ const styles = StyleSheet.create({
     gap: Spacing.sm,
     backgroundColor: Colors.dark.backgroundRoot,
     paddingHorizontal: Spacing.lg,
-    paddingVertical: Spacing.sm,
+    paddingBottom: Spacing.sm,
   },
   searchRow: {
     flexDirection: "row",
