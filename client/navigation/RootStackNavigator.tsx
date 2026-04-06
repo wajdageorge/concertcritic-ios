@@ -13,6 +13,7 @@ import EventDetailScreen from "@/screens/EventDetailScreen";
 import { useAuth } from "@/context/AuthContext";
 import { useScreenOptions } from "@/hooks/useScreenOptions";
 import { LogoLoader } from "@/components/LogoLoader";
+import { Colors } from "@/constants/theme";
 import type { ConcertEvent, User, Review, UpcomingEvent } from "@/types";
 
 export type RootStackParamList = {
@@ -60,6 +61,7 @@ export default function RootStackNavigator() {
               presentation: "modal",
               headerTitle: "Log a Concert",
               headerTransparent: false,
+              headerStyle: { backgroundColor: Colors.dark.backgroundRoot },
             }}
           />
           <Stack.Screen
@@ -69,6 +71,7 @@ export default function RootStackNavigator() {
               presentation: "modal",
               headerTitle: "Edit Review",
               headerTransparent: false,
+              headerStyle: { backgroundColor: Colors.dark.backgroundRoot },
             }}
           />
           <Stack.Screen
@@ -78,6 +81,7 @@ export default function RootStackNavigator() {
               presentation: "modal",
               headerTitle: "Edit Profile",
               headerTransparent: false,
+              headerStyle: { backgroundColor: Colors.dark.backgroundRoot },
             }}
           />
           <Stack.Screen
