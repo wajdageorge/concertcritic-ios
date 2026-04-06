@@ -10,7 +10,6 @@ import {
   Image,
 } from "react-native";
 import { useNavigation } from "@react-navigation/native";
-import { useHeaderHeight } from "@react-navigation/elements";
 import { useBottomTabBarHeight } from "@react-navigation/bottom-tabs";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { Feather } from "@expo/vector-icons";
@@ -49,7 +48,6 @@ interface TicketmasterVenue {
 
 export default function DiscoverScreen() {
   const navigation = useNavigation<NativeStackNavigationProp<RootStackParamList>>();
-  const headerHeight = useHeaderHeight();
   const tabBarHeight = useBottomTabBarHeight();
   const insets = useSafeAreaInsets();
   const { user } = useAuth();
@@ -251,7 +249,7 @@ export default function DiscoverScreen() {
 
   const controls = (
     <View
-      style={[styles.controlsContainer, { top: 0, paddingTop: headerHeight + Spacing.sm }]}
+      style={[styles.controlsContainer, { top: 0, paddingTop: Spacing.sm }]}
     >
       <SegmentedControl
         segments={["Upcoming", "Venues"]}
@@ -305,7 +303,7 @@ export default function DiscoverScreen() {
   );
 
   const listContentStyle = {
-    paddingTop: headerHeight + Spacing["5xl"] + 80,
+    paddingTop: Spacing["5xl"] + 80,
     paddingBottom: tabBarHeight + Spacing.xl,
     paddingHorizontal: Spacing.lg,
     flexGrow: 1,
@@ -330,7 +328,7 @@ export default function DiscoverScreen() {
                 refreshing={upcomingRefreshing}
                 onRefresh={handleRefresh}
                 tintColor={Colors.dark.primary}
-                progressViewOffset={headerHeight + 120}
+                progressViewOffset={40}
               />
             }
             ListEmptyComponent={
@@ -377,7 +375,7 @@ export default function DiscoverScreen() {
               refreshing={venueRefreshing}
               onRefresh={handleRefresh}
               tintColor={Colors.dark.primary}
-              progressViewOffset={headerHeight + 120}
+              progressViewOffset={40}
             />
           }
           ListEmptyComponent={

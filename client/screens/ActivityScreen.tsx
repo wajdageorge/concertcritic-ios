@@ -9,7 +9,6 @@ import {
   Image,
 } from "react-native";
 import { useNavigation } from "@react-navigation/native";
-import { useHeaderHeight } from "@react-navigation/elements";
 import { useBottomTabBarHeight } from "@react-navigation/bottom-tabs";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { Feather } from "@expo/vector-icons";
@@ -67,7 +66,6 @@ interface UserSearchResult {
 
 export default function ActivityScreen() {
   const navigation = useNavigation<NativeStackNavigationProp<RootStackParamList>>();
-  const headerHeight = useHeaderHeight();
   const tabBarHeight = useBottomTabBarHeight();
   const insets = useSafeAreaInsets();
   const { user } = useAuth();
@@ -343,7 +341,7 @@ export default function ActivityScreen() {
 
   return (
     <View style={[styles.container, { backgroundColor: Colors.dark.backgroundRoot }]}>
-      <View style={[styles.controlsContainer, { top: 0, paddingTop: headerHeight + Spacing.sm }]}>
+      <View style={[styles.controlsContainer, { top: 0, paddingTop: Spacing.sm }]}>
         <View style={styles.searchRow}>
           <Pressable
             style={[styles.searchToggle, showSearch && styles.searchToggleActive]}
@@ -397,7 +395,7 @@ export default function ActivityScreen() {
           renderItem={renderUserItem}
           keyExtractor={(item) => item.id}
           contentContainerStyle={{
-            paddingTop: headerHeight + Spacing["4xl"] + 40,
+            paddingTop: Spacing["4xl"] + 40,
             paddingBottom: tabBarHeight + Spacing.xl,
             paddingHorizontal: Spacing.lg,
             flexGrow: 1,
@@ -407,7 +405,7 @@ export default function ActivityScreen() {
           testID="user-search-results"
         />
       ) : showSearch && userSearchQuery && !isSearching && searchResults.length === 0 ? (
-        <View style={[styles.emptySearchContainer, { paddingTop: headerHeight + Spacing["4xl"] + 60 }]}>
+        <View style={[styles.emptySearchContainer, { paddingTop: Spacing["4xl"] + 60 }]}>
           <EmptyState
             image={require("../../assets/images/empty-search.png")}
             title="No users found"
@@ -422,7 +420,7 @@ export default function ActivityScreen() {
           renderItem={renderItem}
           keyExtractor={(item) => item.id}
           contentContainerStyle={{
-            paddingTop: headerHeight + Spacing["4xl"] + 40,
+            paddingTop: Spacing["4xl"] + 40,
             paddingBottom: tabBarHeight + Spacing.xl,
             paddingHorizontal: Spacing.lg,
             flexGrow: 1,
@@ -434,7 +432,7 @@ export default function ActivityScreen() {
               refreshing={isRefreshing}
               onRefresh={handleRefresh}
               tintColor={Colors.dark.primary}
-              progressViewOffset={headerHeight + 60}
+              progressViewOffset={60}
             />
           }
           ListEmptyComponent={renderEmptyState}

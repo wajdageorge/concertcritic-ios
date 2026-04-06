@@ -1,7 +1,6 @@
 import React, { useState } from "react";
 import { View, StyleSheet, ActivityIndicator, Pressable, Image, Platform } from "react-native";
 import { useNavigation } from "@react-navigation/native";
-import { useHeaderHeight } from "@react-navigation/elements";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { Feather } from "@expo/vector-icons";
 import * as Haptics from "expo-haptics";
@@ -18,7 +17,6 @@ import type { RootStackParamList } from "@/navigation/RootStackNavigator";
 
 export default function EditProfileScreen() {
   const navigation = useNavigation<NativeStackNavigationProp<RootStackParamList>>();
-  const headerHeight = useHeaderHeight();
   const insets = useSafeAreaInsets();
   const { user, updateUser, refreshUser } = useAuth();
 
@@ -142,7 +140,7 @@ export default function EditProfileScreen() {
     <KeyboardAwareScrollViewCompat
       style={[styles.container, { backgroundColor: Colors.dark.backgroundRoot }]}
       contentContainerStyle={{
-        paddingTop: headerHeight + Spacing.xl,
+        paddingTop: Spacing.xl,
         paddingBottom: insets.bottom + Spacing.xl,
         paddingHorizontal: Spacing.lg,
       }}

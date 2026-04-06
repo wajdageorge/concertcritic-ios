@@ -59,6 +59,7 @@ export default function RootStackNavigator() {
             options={{
               presentation: "modal",
               headerTitle: "Log a Concert",
+              headerTransparent: false,
             }}
           />
           <Stack.Screen
@@ -67,6 +68,7 @@ export default function RootStackNavigator() {
             options={{
               presentation: "modal",
               headerTitle: "Edit Review",
+              headerTransparent: false,
             }}
           />
           <Stack.Screen
@@ -75,6 +77,7 @@ export default function RootStackNavigator() {
             options={{
               presentation: "modal",
               headerTitle: "Edit Profile",
+              headerTransparent: false,
             }}
           />
           <Stack.Screen

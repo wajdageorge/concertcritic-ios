@@ -14,7 +14,6 @@ import {
 } from "react-native";
 import DateTimePicker, { DateTimePickerEvent } from "@react-native-community/datetimepicker";
 import { useNavigation, useRoute, RouteProp } from "@react-navigation/native";
-import { useHeaderHeight } from "@react-navigation/elements";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { Feather } from "@expo/vector-icons";
 import * as Haptics from "expo-haptics";
@@ -75,7 +74,6 @@ function RatingInput({ label, value, onValueChange }: RatingInputProps) {
 export default function CreateReviewScreen() {
   const navigation = useNavigation<NativeStackNavigationProp<RootStackParamList>>();
   const route = useRoute<CreateReviewRouteProp>();
-  const headerHeight = useHeaderHeight();
   const insets = useSafeAreaInsets();
   const { user } = useAuth();
 
@@ -359,7 +357,7 @@ export default function CreateReviewScreen() {
   if (step === 1) {
     return (
       <View style={[styles.container, { backgroundColor: Colors.dark.backgroundRoot }]}>
-        <View style={[styles.searchContainer, { top: 0, paddingTop: headerHeight + Spacing.sm }]}>
+        <View style={[styles.searchContainer, { top: 0, paddingTop: Spacing.sm }]}>
           <View style={styles.searchBar}>
             <Feather
               name="search"
@@ -517,7 +515,7 @@ export default function CreateReviewScreen() {
           )}
           keyExtractor={(item) => item.id}
           contentContainerStyle={{
-            paddingTop: headerHeight + Spacing["4xl"] + 140,
+            paddingTop: Spacing["4xl"] + 140,
             paddingBottom: insets.bottom + Spacing.xl,
             paddingHorizontal: Spacing.lg,
           }}
@@ -532,7 +530,7 @@ export default function CreateReviewScreen() {
     <KeyboardAwareScrollViewCompat
       style={[styles.container, { backgroundColor: Colors.dark.backgroundRoot }]}
       contentContainerStyle={{
-        paddingTop: headerHeight + Spacing.xl,
+        paddingTop: Spacing.xl,
         paddingBottom: insets.bottom + Spacing.xl,
         paddingHorizontal: Spacing.lg,
       }}

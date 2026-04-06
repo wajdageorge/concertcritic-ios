@@ -8,7 +8,6 @@ import {
   Alert,
 } from "react-native";
 import { useNavigation, useRoute, RouteProp } from "@react-navigation/native";
-import { useHeaderHeight } from "@react-navigation/elements";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import * as Haptics from "expo-haptics";
 import { KeyboardAwareScrollViewCompat } from "@/components/KeyboardAwareScrollViewCompat";
@@ -52,7 +51,6 @@ function RatingInput({ label, value, onValueChange }: RatingInputProps) {
 export default function EditReviewScreen() {
   const navigation = useNavigation<NativeStackNavigationProp<RootStackParamList>>();
   const route = useRoute<EditReviewRouteProp>();
-  const headerHeight = useHeaderHeight();
   const insets = useSafeAreaInsets();
   const { user } = useAuth();
   const { review } = route.params;
@@ -147,7 +145,7 @@ export default function EditReviewScreen() {
         style={styles.scrollView}
         contentContainerStyle={[
           styles.scrollContent,
-          { paddingTop: headerHeight + Spacing.lg, paddingBottom: insets.bottom + 100 },
+          { paddingTop: Spacing.lg, paddingBottom: insets.bottom + 100 },
         ]}
       >
         <View style={styles.concertInfo}>

@@ -9,7 +9,6 @@ import DiscoverScreen from "@/screens/DiscoverScreen";
 import NewsScreen from "@/screens/NewsScreen";
 import ActivityScreen from "@/screens/ActivityScreen";
 import ProfileScreen from "@/screens/ProfileScreen";
-import { HeaderTitle } from "@/components/HeaderTitle";
 import { useTheme } from "@/hooks/useTheme";
 import { Colors, Spacing, BorderRadius } from "@/constants/theme";
 import type { NativeStackNavigationProp } from "@react-navigation/native-stack";
@@ -54,14 +53,10 @@ export default function MainTabNavigator() {
       initialRouteName="DiscoverTab"
       screenOptions={{
         headerTitleAlign: "center",
-        headerTransparent: true,
+        headerTransparent: false,
         headerTintColor: theme.text,
         headerStyle: {
-          backgroundColor: Platform.select({
-            ios: undefined,
-            android: theme.backgroundRoot,
-            web: theme.backgroundRoot,
-          }),
+          backgroundColor: theme.backgroundRoot,
         },
         tabBarActiveTintColor: Colors.dark.primary,
         tabBarInactiveTintColor: Colors.dark.tabIconDefault,
@@ -97,7 +92,7 @@ export default function MainTabNavigator() {
         component={DiscoverScreen}
         options={{
           title: "Discover",
-          headerTitle: () => <HeaderTitle title="ConcertCritic" />,
+          headerTitle: "Discover",
           tabBarIcon: ({ color, size }) => (
             <Feather name="search" size={size} color={color} />
           ),
@@ -109,10 +104,6 @@ export default function MainTabNavigator() {
         options={{
           title: "News",
           headerTitle: "Music News",
-          headerTransparent: false,
-          headerStyle: {
-            backgroundColor: Colors.dark.backgroundRoot,
-          },
           tabBarIcon: ({ color, size }) => (
             <Feather name="file-text" size={size} color={color} />
           ),
