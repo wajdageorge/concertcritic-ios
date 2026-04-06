@@ -1,5 +1,5 @@
 import React, { useState, useCallback, useRef, useEffect } from "react";
-import { View, FlatList, StyleSheet, TextInput, ActivityIndicator } from "react-native";
+import { View, FlatList, StyleSheet, TextInput } from "react-native";
 import { useNavigation } from "@react-navigation/native";
 import { useHeaderHeight } from "@react-navigation/elements";
 import { useBottomTabBarHeight } from "@react-navigation/bottom-tabs";
@@ -11,7 +11,7 @@ import { SegmentedControl } from "@/components/SegmentedControl";
 import { ConcertEventCard } from "@/components/ConcertEventCard";
 import { UserSearchCard } from "@/components/UserSearchCard";
 import { EmptyState } from "@/components/EmptyState";
-import { SkeletonLoader } from "@/components/SkeletonLoader";
+import { LogoLoader } from "@/components/LogoLoader";
 import { getApiUrl } from "@/lib/query-client";
 import { Colors, Spacing, BorderRadius } from "@/constants/theme";
 import type { ConcertEvent, User } from "@/types";
@@ -234,20 +234,7 @@ export default function SearchScreen() {
       </View>
 
       {isSearching ? (
-        <View
-          style={[
-            styles.skeletonContainer,
-            {
-              paddingTop: headerHeight + 130,
-              paddingBottom: tabBarHeight + Spacing.xl,
-            },
-          ]}
-        >
-          <SkeletonLoader
-            type={searchTab === 0 ? "concert" : "user"}
-            count={5}
-          />
-        </View>
+        <LogoLoader />
       ) : searchTab === 0 ? (
         <FlatList
           data={concerts}

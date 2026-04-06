@@ -19,7 +19,7 @@ import * as Haptics from "expo-haptics";
 import Animated, { FadeInDown } from "react-native-reanimated";
 import { ReviewCard } from "@/components/ReviewCard";
 import { EmptyState } from "@/components/EmptyState";
-import { SkeletonLoader } from "@/components/SkeletonLoader";
+import { LogoLoader } from "@/components/LogoLoader";
 import { ThemedText } from "@/components/ThemedText";
 import { useAuth } from "@/context/AuthContext";
 import { getApiUrl } from "@/lib/query-client";
@@ -445,22 +445,7 @@ export default function ProfileScreen() {
   return (
     <View style={[styles.container, { backgroundColor: Colors.dark.backgroundRoot }]}>
       {isLoading ? (
-        <View
-          style={[
-            styles.skeletonContainer,
-            {
-              paddingTop: headerHeight + Spacing.xl,
-              paddingBottom: tabBarHeight + Spacing.xl,
-            },
-          ]}
-        >
-          <View style={styles.skeletonHeader}>
-            <View style={styles.skeletonAvatar} />
-            <View style={styles.skeletonName} />
-            <View style={styles.skeletonUsername} />
-          </View>
-          <SkeletonLoader type="review" count={2} />
-        </View>
+        <LogoLoader />
       ) : (
         <FlatList
           data={reviews}

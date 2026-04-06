@@ -17,7 +17,7 @@ import Animated, { FadeInDown } from "react-native-reanimated";
 import { ThemedText } from "@/components/ThemedText";
 import { RatingStars } from "@/components/RatingStars";
 import { EmptyState } from "@/components/EmptyState";
-import { SkeletonLoader } from "@/components/SkeletonLoader";
+import { LogoLoader } from "@/components/LogoLoader";
 import { getApiUrl } from "@/lib/query-client";
 import { Colors, Spacing, BorderRadius } from "@/constants/theme";
 import type { RootStackParamList } from "@/navigation/RootStackNavigator";
@@ -251,12 +251,7 @@ export default function VenueDetailScreen() {
   if (isLoading) {
     return (
       <View style={[styles.container, { backgroundColor: Colors.dark.backgroundRoot }]}>
-        <View style={{ paddingTop: headerHeight + Spacing.xl, paddingHorizontal: Spacing.lg }}>
-          <SkeletonLoader type="concert" count={1} />
-          <View style={{ marginTop: Spacing.xl }}>
-            <SkeletonLoader type="review" count={3} />
-          </View>
-        </View>
+        <LogoLoader fullScreen />
       </View>
     );
   }

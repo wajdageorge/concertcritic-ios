@@ -18,7 +18,7 @@ import Animated, { FadeInDown } from "react-native-reanimated";
 import { ReviewCard } from "@/components/ReviewCard";
 import { SegmentedControl } from "@/components/SegmentedControl";
 import { EmptyState } from "@/components/EmptyState";
-import { SkeletonLoader } from "@/components/SkeletonLoader";
+import { LogoLoader } from "@/components/LogoLoader";
 import { ThemedText } from "@/components/ThemedText";
 import { useAuth } from "@/context/AuthContext";
 import { getApiUrl } from "@/lib/query-client";
@@ -415,17 +415,7 @@ export default function ActivityScreen() {
           />
         </View>
       ) : isLoading ? (
-        <View
-          style={[
-            styles.skeletonContainer,
-            {
-              paddingTop: headerHeight + Spacing["4xl"] + 40,
-              paddingBottom: tabBarHeight + Spacing.xl,
-            },
-          ]}
-        >
-          <SkeletonLoader type="review" count={3} />
-        </View>
+        <LogoLoader />
       ) : (
         <FlatList
           data={filteredReviews}

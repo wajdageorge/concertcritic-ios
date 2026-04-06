@@ -21,7 +21,7 @@ import Animated, {
 import { ReviewCard } from "@/components/ReviewCard";
 import { SegmentedControl } from "@/components/SegmentedControl";
 import { EmptyState } from "@/components/EmptyState";
-import { SkeletonLoader } from "@/components/SkeletonLoader";
+import { LogoLoader } from "@/components/LogoLoader";
 import { useAuth } from "@/context/AuthContext";
 import { storage, SAMPLE_REVIEWS } from "@/lib/storage";
 import { Colors, Spacing } from "@/constants/theme";
@@ -148,17 +148,7 @@ export default function FeedScreen() {
       </View>
 
       {isLoading ? (
-        <View
-          style={[
-            styles.skeletonContainer,
-            {
-              paddingTop: headerHeight + Spacing["5xl"],
-              paddingBottom: tabBarHeight + Spacing.xl,
-            },
-          ]}
-        >
-          <SkeletonLoader type="review" count={4} />
-        </View>
+        <LogoLoader />
       ) : (
         <FlatList
           data={filteredReviews}

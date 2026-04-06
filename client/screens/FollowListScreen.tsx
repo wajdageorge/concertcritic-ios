@@ -4,8 +4,8 @@ import {
   FlatList,
   StyleSheet,
   Pressable,
-  ActivityIndicator,
 } from "react-native";
+import { LogoLoader } from "@/components/LogoLoader";
 import { useNavigation, useRoute, RouteProp } from "@react-navigation/native";
 import { useHeaderHeight } from "@react-navigation/elements";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
@@ -111,8 +111,8 @@ export default function FollowListScreen() {
 
   if (isLoading) {
     return (
-      <View style={[styles.container, styles.loadingContainer]}>
-        <ActivityIndicator size="large" color={Colors.dark.primary} />
+      <View style={[styles.container, { backgroundColor: Colors.dark.backgroundRoot }]}>
+        <LogoLoader fullScreen />
       </View>
     );
   }

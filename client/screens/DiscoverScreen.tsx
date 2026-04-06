@@ -9,6 +9,7 @@ import {
   Pressable,
   Image,
 } from "react-native";
+import { BlurView } from "expo-blur";
 import { useNavigation } from "@react-navigation/native";
 import { useHeaderHeight } from "@react-navigation/elements";
 import { useBottomTabBarHeight } from "@react-navigation/bottom-tabs";
@@ -18,7 +19,7 @@ import * as Haptics from "expo-haptics";
 import Animated, { FadeInDown } from "react-native-reanimated";
 import { SegmentedControl } from "@/components/SegmentedControl";
 import { EmptyState } from "@/components/EmptyState";
-import { SkeletonLoader } from "@/components/SkeletonLoader";
+import { LogoLoader } from "@/components/LogoLoader";
 import { FilterModal, type FilterValues } from "@/components/FilterModal";
 import { ThemedText } from "@/components/ThemedText";
 import { useAuth } from "@/context/AuthContext";
@@ -250,7 +251,11 @@ export default function DiscoverScreen() {
   };
 
   const controls = (
-    <View style={[styles.controlsContainer, { top: headerHeight + Spacing.sm }]}>
+    <BlurView
+      intensity={80}
+      tint="dark"
+      style={[styles.controlsContainer, { top: headerHeight + Spacing.sm }]}
+    >
       <SegmentedControl
         segments={["Upcoming", "Venues"]}
         selectedIndex={activeTab}
@@ -299,7 +304,7 @@ export default function DiscoverScreen() {
           </Pressable>
         ) : null}
       </View>
-    </View>
+    </BlurView>
   );
 
   const listContentStyle = {
@@ -314,9 +319,7 @@ export default function DiscoverScreen() {
       <View style={[styles.container, { backgroundColor: Colors.dark.backgroundRoot }]}>
         {controls}
         {upcomingLoading && !upcomingRefreshing ? (
-          <View style={[styles.skeletonContainer, { paddingTop: headerHeight + Spacing["5xl"] + 80, paddingBottom: tabBarHeight + Spacing.xl }]}>
-            <SkeletonLoader type="concert" count={5} />
-          </View>
+          <LogoLoader />
         ) : (
           <FlatList<UpcomingEvent>
             data={upcomingEvents}
@@ -363,9 +366,7 @@ export default function DiscoverScreen() {
     <View style={[styles.container, { backgroundColor: Colors.dark.backgroundRoot }]}>
       {controls}
       {venueLoading && !venueRefreshing ? (
-        <View style={[styles.skeletonContainer, { paddingTop: headerHeight + Spacing["5xl"] + 80, paddingBottom: tabBarHeight + Spacing.xl }]}>
-          <SkeletonLoader type="concert" count={5} />
-        </View>
+        <LogoLoader />
       ) : (
         <FlatList<TicketmasterVenue>
           data={venues}
@@ -410,10 +411,13 @@ const styles = StyleSheet.create({
   },
   controlsContainer: {
     position: "absolute",
-    left: Spacing.lg,
-    right: Spacing.lg,
+    left: 0,
+    right: 0,
     zIndex: 10,
     gap: Spacing.sm,
+    backgroundColor: "rgba(10, 10, 15, 0.75)",
+    paddingHorizontal: Spacing.lg,
+    paddingVertical: Spacing.sm,
   },
   searchRow: {
     flexDirection: "row",

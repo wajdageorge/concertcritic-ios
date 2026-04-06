@@ -24,6 +24,7 @@ import { RatingStars } from "@/components/RatingStars";
 import { Button } from "@/components/Button";
 import { useAuth } from "@/context/AuthContext";
 import { getApiUrl } from "@/lib/query-client";
+import { LogoLoader } from "@/components/LogoLoader";
 import { Colors, Spacing, BorderRadius } from "@/constants/theme";
 import type { RootStackParamList } from "@/navigation/RootStackNavigator";
 
@@ -127,8 +128,8 @@ export default function ReviewDetailScreen() {
 
   if (isLoadingReview || !review) {
     return (
-      <View style={[styles.container, { justifyContent: "center", alignItems: "center" }]}>
-        <ActivityIndicator size="large" color={Colors.dark.primary} />
+      <View style={[styles.container, { backgroundColor: Colors.dark.backgroundRoot }]}>
+        <LogoLoader fullScreen />
       </View>
     );
   }

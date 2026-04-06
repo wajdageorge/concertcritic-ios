@@ -1,5 +1,4 @@
 import React from "react";
-import { View, ActivityIndicator, StyleSheet } from "react-native";
 import { createNativeStackNavigator } from "@react-navigation/native-stack";
 import MainTabNavigator from "@/navigation/MainTabNavigator";
 import LoginScreen from "@/screens/LoginScreen";
@@ -13,7 +12,7 @@ import FollowListScreen from "@/screens/FollowListScreen";
 import EventDetailScreen from "@/screens/EventDetailScreen";
 import { useAuth } from "@/context/AuthContext";
 import { useScreenOptions } from "@/hooks/useScreenOptions";
-import { Colors } from "@/constants/theme";
+import { LogoLoader } from "@/components/LogoLoader";
 import type { ConcertEvent, User, Review, UpcomingEvent } from "@/types";
 
 export type RootStackParamList = {
@@ -36,11 +35,7 @@ export default function RootStackNavigator() {
   const { isAuthenticated, isLoading } = useAuth();
 
   if (isLoading) {
-    return (
-      <View style={styles.loading}>
-        <ActivityIndicator size="large" color={Colors.dark.primary} />
-      </View>
-    );
+    return <LogoLoader fullScreen />;
   }
 
   return (
@@ -123,11 +118,3 @@ export default function RootStackNavigator() {
   );
 }
 
-const styles = StyleSheet.create({
-  loading: {
-    flex: 1,
-    justifyContent: "center",
-    alignItems: "center",
-    backgroundColor: Colors.dark.backgroundRoot,
-  },
-});

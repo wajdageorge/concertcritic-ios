@@ -14,6 +14,7 @@ import { Button } from "@/components/Button";
 import { useAuth } from "@/context/AuthContext";
 import { getApiUrl } from "@/lib/query-client";
 import { BadgeItem, BADGE_CATALOG } from "@/components/BadgeItem";
+import { LogoLoader } from "@/components/LogoLoader";
 import { Colors, Spacing, BorderRadius } from "@/constants/theme";
 import type { Review, User, UserStats, Bookmark } from "@/types";
 import type { RootStackParamList } from "@/navigation/RootStackNavigator";
@@ -230,8 +231,8 @@ export default function UserProfileScreen() {
 
   if (!user) {
     return (
-      <View style={[styles.profileHeader, { paddingTop: headerHeight + Spacing.xl, flex: 1, justifyContent: "center", alignItems: "center" }]}>
-        <ActivityIndicator size="large" color={Colors.dark.primary} />
+      <View style={{ flex: 1, backgroundColor: Colors.dark.backgroundRoot }}>
+        <LogoLoader fullScreen />
       </View>
     );
   }

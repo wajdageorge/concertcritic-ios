@@ -16,7 +16,7 @@ import Animated, { FadeInDown } from "react-native-reanimated";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { ThemedText } from "@/components/ThemedText";
 import { EmptyState } from "@/components/EmptyState";
-import { SkeletonLoader } from "@/components/SkeletonLoader";
+import { LogoLoader } from "@/components/LogoLoader";
 import { getApiUrl } from "@/lib/query-client";
 import { Colors, Spacing, BorderRadius } from "@/constants/theme";
 
@@ -106,17 +106,8 @@ export default function NewsScreen() {
 
   if (isLoading && !isRefreshing) {
     return (
-      <View
-        style={[
-          styles.skeletonContainer,
-          {
-            paddingTop: headerHeight + Spacing.xl,
-            paddingBottom: tabBarHeight + Spacing.xl,
-            backgroundColor: Colors.dark.backgroundRoot,
-          },
-        ]}
-      >
-        <SkeletonLoader type="concert" count={6} />
+      <View style={[{ flex: 1, backgroundColor: Colors.dark.backgroundRoot }]}>
+        <LogoLoader fullScreen />
       </View>
     );
   }
